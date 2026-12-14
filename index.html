@@ -95,6 +95,58 @@ label.f{display:block;color:var(--m);font-size:13px;margin:12px 0 5px}
 #verr b{display:block;color:var(--rec);font-size:20px;letter-spacing:.04em}
 #verr span{color:#f1c9c5;font-size:14px}
 @media(prefers-reduced-motion:reduce){.btn.rec.live{animation:none}}
+
+/* Phone and small-tablet layout */
+@media(max-width:760px){
+ html,body{min-height:100%;height:100%;overflow:hidden}
+ #app{height:100dvh;min-height:0;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto}
+ main{min-width:0;min-height:0;overflow-x:hidden;overflow-y:auto;padding:20px 14px calc(24px + env(safe-area-inset-bottom,0px))}
+ #nav{grid-row:2;min-width:0;display:flex;flex-direction:row;align-items:stretch;gap:4px;padding:7px 8px calc(7px + env(safe-area-inset-bottom,0px));overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;scrollbar-width:none;background:#080808}
+ #nav::-webkit-scrollbar{display:none}
+ #nav [data-v]{flex:0 0 auto;min-width:76px;min-height:48px;padding:10px 12px;text-align:center;white-space:nowrap;font-size:13px}
+ .brand,#me{display:none}
+ h1{font-size:clamp(25px,7vw,30px);line-height:1.15}
+ h2{font-size:17px}
+ p.lead{margin-bottom:18px}
+ .card{padding:16px;border-radius:11px;min-width:0}
+ .cols,.grid2{grid-template-columns:minmax(0,1fr);gap:14px;max-width:none}
+ .cols>* ,.grid2>*{min-width:0}
+ .row{gap:8px}
+ .row>.btn{flex:1 1 auto}
+ .btn{min-height:44px;padding:11px 14px;white-space:normal}
+ .ctl .btn{min-height:48px;padding:13px 14px}
+ input[type=text],select{min-height:44px;font-size:16px}
+ input,button,select{max-width:100%;touch-action:manipulation}
+ .drop{padding:34px 16px;overflow-wrap:anywhere}
+ .vwrap video{max-height:42vh;max-height:42dvh}
+ .who{gap:10px;align-items:flex-start}
+ .who img{width:58px;height:58px;flex:0 0 58px}
+ .who p{font-size:16px;overflow-wrap:anywhere}
+ .wv{height:86px;touch-action:pan-y}
+ .clips{overflow:hidden}
+ .clips .it{grid-template-columns:minmax(0,1fr);gap:8px;padding:13px}
+ .clips .it>*{min-width:0;max-width:100%;overflow-wrap:anywhere}
+ .clips .it .row{width:100%}
+ .clips .it .btn{width:100%}
+ .tally div{font-size:13px}
+ .code{font-size:clamp(32px,10vw,44px);letter-spacing:.1em}
+ .pk{padding:13px;gap:10px}
+ #verr{padding:12px;gap:10px}
+ #toast{width:max-content;max-width:calc(100vw - 28px);text-align:center}
+}
+@media(max-width:420px){
+ main{padding-left:12px;padding-right:12px}
+ .card{padding:14px}
+ .bar{align-items:stretch;gap:10px}
+ .bar>.row{width:100%}
+ .bar>.row>.btn{flex:1 1 0}
+ .pk{align-items:flex-start;flex-direction:column}
+ .pk>.row{width:100%}
+ .pk>.row>.btn{flex:1 1 0}
+ .chips{gap:6px}
+ .chip{padding:8px 11px}
+}
+
 </style>
 </head>
 <body>
