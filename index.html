@@ -51,6 +51,7 @@ label.f{display:block;color:var(--m);font-size:13px;margin:12px 0 5px}
 .vwrap{position:relative;background:#000;border:1px solid var(--b);border-radius:10px;overflow:hidden}
 .vwrap video{display:block;width:100%;max-height:56vh;background:#000}
 .cap{position:absolute;left:6%;right:6%;bottom:7%;text-align:center;font-size:clamp(15px,2.2vw,26px);font-weight:700;text-shadow:0 2px 8px #000,0 0 3px #000;pointer-events:none}
+.cap small{display:block;font-size:.55em;font-weight:600;letter-spacing:.06em;text-transform:uppercase;opacity:.85;margin-bottom:2px}
 .cols{display:grid;grid-template-columns:1fr 250px;gap:20px;align-items:start}
 .ctl{display:flex;flex-direction:column;gap:10px}
 .ctl .btn{padding:13px 16px;text-align:left}
@@ -87,6 +88,9 @@ label.f{display:block;color:var(--m);font-size:13px;margin:12px 0 5px}
  .cols,.grid2{grid-template-columns:1fr}
  .clips .it{grid-template-columns:1fr auto}
 }
+.pk{display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap;border:1px solid var(--b);border-radius:12px;background:var(--p);padding:14px 18px;margin-bottom:10px}
+.pk b{display:block;font-size:17px}
+.pk small{color:var(--m);font-size:13px}
 #verr{margin-bottom:20px;border:1px solid var(--rec);border-radius:10px;padding:14px 18px;background:#2b0a07;display:flex;gap:16px;align-items:center;justify-content:space-between;flex-wrap:wrap}
 #verr b{display:block;color:var(--rec);font-size:20px;letter-spacing:.04em}
 #verr span{color:#f1c9c5;font-size:14px}
@@ -100,6 +104,7 @@ label.f{display:block;color:var(--m);font-size:13px;margin:12px 0 5px}
  <button data-v="sp">Singleplayer</button>
  <button data-v="mp">Multiplayer</button>
  <button data-v="ws">Workshop</button>
+ <button data-v="pk">Packs</button>
  <button data-v="cv">Converter</button>
  <button id="me"></button>
 </nav>
@@ -132,6 +137,7 @@ label.f{display:block;color:var(--m);font-size:13px;margin:12px 0 5px}
     <button class="btn rec" id="b-rec">Record</button>
     <button class="btn" id="b-prec">Play Recording</button>
     <div id="acc" style="min-height:62px"></div>
+    <p class="mono" style="font-size:12px;margin:0">Use headphones when recording so the music doesn’t leak into your mic.</p>
     <div class="row"><button class="btn" id="b-prev" style="flex:1;text-align:center">Back 1 Clip</button><button class="btn" id="b-next" style="flex:1;text-align:center">Forward 1 Clip</button></div>
     <div class="tally" id="tally"></div>
    </aside>
@@ -143,9 +149,10 @@ label.f{display:block;color:var(--m);font-size:13px;margin:12px 0 5px}
  <h1>Multiplayer</h1>
  <p class="lead">Make a room, share the code, and each person takes their own characters. Everyone loads the same pack or video.</p>
  <div id="mp-home" class="grid2">
-  <div class="card"><h2>Create a room</h2><p class="mono">Uses the project currently loaded (Workshop or pack).</p><p id="mp-cp" class="mono"></p><label class="f">Download link for the pack (optional)</label><input type="text" id="mp-link" placeholder="https://… Drive, Mega, Dropbox" autocomplete="off"><div style="height:12px"></div><button class="btn pri" id="mp-create">Create code</button></div>
+  <div class="card"><h2>Create a room</h2><p class="mono">Pick one of your packs. Everyone who joins needs the same pack in their Packs tab.</p><select id="mp-pack"></select><p id="mp-cp" class="mono"></p><label class="f">Download link for the pack (optional)</label><input type="text" id="mp-link" placeholder="https://… Drive, Mega, Dropbox" autocomplete="off"><div style="height:12px"></div><button class="btn pri" id="mp-create">Create code</button></div>
   <div class="card"><h2>Join a room</h2><label class="f">Room code</label><input type="text" id="mp-code" maxlength="5" placeholder="ABCDE" autocomplete="off"><div style="height:12px"></div><button class="btn pri" id="mp-join">Join</button></div>
  </div>
+ <div id="mp-need" class="card" hidden style="max-width:860px;margin-top:16px;border-color:var(--rec);background:#2b0a07"><b style="color:var(--rec);font-size:20px;letter-spacing:.04em">NEEDS CORRECT PACK</b><p id="need-t" style="margin:8px 0 14px"></p><div class="row"><a class="btn pri" id="need-dl" target="_blank" rel="noopener" hidden>Download link from the host</a><button class="btn" id="need-go">Open Packs</button></div></div>
  <div id="mp-room" class="card" style="max-width:720px" hidden>
   <div class="row" style="justify-content:space-between"><div><span class="mono">Room code</span><div class="code" id="mp-c"></div></div><button class="btn" id="mp-leave">Leave room</button></div>
   <div id="mp-load" class="card" style="margin:16px 0;background:#000" hidden><b id="ml-t"></b><p class="mono" id="ml-p"></p><div class="row"><a class="btn pri" id="ml-dl" target="_blank" rel="noopener" hidden>Download pack</a><label class="btn">Open the pack I downloaded<input id="mp-file" type="file" accept=".zip,video/*,.ogv" hidden></label></div></div>
@@ -167,6 +174,7 @@ label.f{display:block;color:var(--m);font-size:13px;margin:12px 0 5px}
   <div class="row" style="margin-top:12px">
    <button class="btn" id="m-in">Mark in</button><button class="btn" id="m-out">Mark out</button><button class="btn" id="m-play">Play selection</button><span class="mono" id="m-info">Drag on the waveform to select a line.</span>
   </div>
+  <div class="row" style="margin-top:12px"><label class="btn">Add instrumental<input id="ws-inst" type="file" accept="audio/*" hidden></label><label class="btn">Add vocals<input id="ws-voc" type="file" accept="audio/*" hidden></label><span class="mono" id="ws-stems"></span></div>
   <div class="grid2" style="margin-top:8px;max-width:none">
    <div><label class="f">Character</label><input type="text" id="f-char" list="chars" placeholder="e.g. Dan" autocomplete="off"><datalist id="chars"></datalist></div>
    <div><label class="f">Caption</label><input type="text" id="f-cap" placeholder="What they say" autocomplete="off"></div>
@@ -176,12 +184,20 @@ label.f{display:block;color:var(--m);font-size:13px;margin:12px 0 5px}
  </div>
 </section>
 
+<section id="pk" hidden>
+ <h1>Packs</h1>
+ <p class="lead">Add the packs you have here. Multiplayer checks this list before it lets you into a room.</p>
+ <div class="row" style="margin-bottom:12px;max-width:620px"><label class="btn pri">Add pack (.zip)<input id="pk-add" type="file" accept=".zip" multiple hidden></label><input type="text" id="pk-q" placeholder="Search your packs" autocomplete="off" style="flex:1;min-width:160px;width:auto"></div>
+ <p class="mono" id="pk-st"></p>
+ <div id="pk-list" style="max-width:760px"></div>
+</section>
+
 <section id="cv" hidden>
  <h1>Converter</h1>
  <p class="lead">If your pack doesn’t work because of an error video type, put it in here and use the new one.</p>
  <div class="card" style="max-width:720px">
   <label class="btn pri">Choose pack (.zip)<input id="cv-zip" type="file" accept=".zip" hidden></label>
-  <p class="mono" id="cv-st" style="margin:14px 0 0">It turns the pack’s video into MP4 and saves a new zip. The first run downloads the converter (about 25 MB) and long videos can take several minutes.</p>
+  <p class="mono" id="cv-st" style="margin:14px 0 0">It turns the pack’s video into MP4 and saves a new zip. The first run downloads the converter (about 30 MB) and long videos can take several minutes.</p>
  </div>
 </section>
 
@@ -191,7 +207,7 @@ label.f{display:block;color:var(--m);font-size:13px;margin:12px 0 5px}
  <div style="max-width:880px">
   <div class="vwrap"><video id="fvid" playsinline></video><div class="cap" id="fcap"></div></div>
   <div class="row" style="margin-top:14px"><button class="btn pri" id="wt-play">Watch</button><button class="btn" id="wt-dl">Download MP4</button>
-   <label class="mono"><input type="checkbox" id="wt-fill" checked> Use original lines for clips nobody recorded</label></div>
+   <label class="mono"><input type="checkbox" id="wt-fill" checked> Use original lines for clips nobody recorded</label><label class="mono">Music <input type="range" id="wt-vol" min="0" max="100" value="28"></label></div>
   <p class="mono" id="wt-st"></p>
   <canvas id="xc" hidden></canvas>
  </div>
@@ -211,6 +227,7 @@ const el=(t,a={},...k)=>{const e=document.createElement(t);for(const[x,y]of Obje
 const PAD=2;
 let AC=null;const ac=()=>AC||(AC=new(window.AudioContext||window.webkitAudioContext)());
 const fmt=t=>{t=Math.max(0,t);return Math.floor(t/60)+':'+(t%60).toFixed(1).padStart(4,'0')};
+function setCap(box,c){const k=c?c.char+'|'+c.caption:'';if(box._k===k&&(!c||box.firstChild))return;box._k=k;box.replaceChildren();if(c)box.append(el('small',{},c.char),c.caption)}
 let tt;const toast=m=>{const t=$('#toast');t.textContent=m;t.classList.add('show');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('show'),4800)};
 const decode=async ab=>{try{return await ac().decodeAudioData(ab)}catch(e){return null}};
 
@@ -254,10 +271,10 @@ async function loadPack(file){
  let title=file.name.replace(/\.zip$/i,'');
  const info=tail('_pack_info.ini');
  if(info){const m=(await info.async('string')).match(/title="([^"]*)"/);if(m)title=m[1]}
- const clips=[];
+ const clips=[];let sig='';
  for(const f of txts){
-  const base=f.name.replace(/\.(txt|ini)$/i,''),d=parseTxt(await f.async('string')),mp=['mp3','wav','ogg'].map(x=>z.file(base+'.'+x)).find(Boolean),pn=z.file(base+'.png');
-  const ref=mp?await decode(await mp.async('arraybuffer')):null;
+  const tx=await f.async('string'),base=f.name.replace(/\.(txt|ini)$/i,''),d=parseTxt(tx),mp=['mp3','wav','ogg'].map(x=>z.file(base+'.'+x)).find(Boolean),pn=z.file(base+'.png');
+  sig+=f.name.split('/').pop()+'\n'+tx+'\n';const ref=mp?await decode(await mp.async('arraybuffer')):null;
   clips.push({id:String(clips.length),char:d.ch,caption:d.cap,at:d.ts.length?d.ts:[0],dur:ref?ref.duration:2,ref,
    img:pn?URL.createObjectURL(new Blob([await pn.async('arraybuffer')],{type:'image/png'})):null});
  }
@@ -266,7 +283,7 @@ async function loadPack(file){
  const video=vf?URL.createObjectURL(new Blob([await vf.async('arraybuffer')],{type:ext==='ogv'?'video/ogg':'video/'+ext})):null;
  const music=bt?await decode(await bt.async('arraybuffer')):null;
  showVidErr(ext==='ogv'&&!document.createElement('video').canPlayType('video/ogg; codecs="theora"'));
- P={title,file:file.name,mode:'pack',video,music,aud:null,chars:[...new Set(clips.map(c=>c.char))],clips};
+ P={title,file:file.name,fp:await sha(sig),mode:'pack',video,music,aud:null,chars:[...new Set(clips.map(c=>c.char))],clips};
  clearRec();ME.chars=new Set();
  toast(`Loaded ${clips.length} clips.`);
 }
@@ -283,7 +300,7 @@ function slice(buf,at,dur){
  const o=ac().createBuffer(1,n,sr),d=o.getChannelData(0),s=buf.getChannelData(0);
  for(let i=0;i<n&&a+i<s.length;i++)d[i]=s[a+i];return o;
 }
-const meta=()=>({title:P.title,file:P.file||P.title,mode:P.mode,lib:P.lib||'',chars:P.chars,clips:P.clips.map(c=>({id:c.id,char:c.char,caption:c.caption,at:c.at,dur:c.dur}))});
+const meta=()=>({title:P.title,file:P.file||P.title,mode:P.mode,fp:P.fp||'',lib:P.lib||'',chars:P.chars,clips:P.clips.map(c=>({id:c.id,char:c.char,caption:c.caption,at:c.at,dur:c.dur}))});
 function applyMeta(m){
  if(!P||P.mode!==m.mode){toast('That file doesn’t match the host’s project type.');return false}
  if(m.mode==='video'){P.clips=m.clips.map(c=>({...c,ref:slice(P.aud,c.at[0],c.dur),img:null}))}
@@ -317,7 +334,7 @@ function show(v,nav){
  stopRun();stopFinal();
  for(const s of $$('main>section'))s.hidden=s.id!==v;
  for(const b of $$('#nav [data-v]'))b.classList.toggle('on',b.dataset.v===(nav||v));
- if(v==='sp')renderSP();if(v==='mp')renderMP();if(v==='ws')renderWS();if(v==='wt')renderWatch();
+ if(v==='sp')renderSP();if(v==='mp')renderMP();if(v==='ws')renderWS();if(v==='wt')renderWatch();if(v==='pk')renderPacks();
 }
 $$('#nav [data-v]').forEach(b=>b.onclick=()=>{SESSION=false;show(b.dataset.v)});
 function renderMe(){$('#me').replaceChildren(el('span',{},'Signed in as'),el('b',{},ME.name||'…'))}
@@ -414,6 +431,7 @@ async function runClip(c,mode){
  const play=(buf,off)=>{const s=a.createBufferSource();s.buffer=buf;s.connect(a.destination);s.start(T+off);src.push(s)};
  if(mode==='ref'&&c.ref)play(c.ref,PAD);
  if(mode==='rec'&&REC[c.id])play(REC[c.id].buf,0);
+ const ib=inst();if(ib){const s=a.createBufferSource(),g=a.createGain();g.gain.value=.5;s.buffer=ib;s.connect(g);g.connect(a.destination);s.start(T+Math.max(0,-s0),Math.max(0,s0));src.push(s)}
  const v=$('#vid');try{v.currentTime=Math.max(0,s0)}catch(e){}
  const t0=performance.now()+150;let vstart=false,rstart=false;
  const me={mode,src,rec,raf:0};RUN=me;
@@ -433,7 +451,7 @@ async function runClip(c,mode){
   if(vt>=s1){done();return}
   if(vt>=0&&!vstart){vstart=true;try{v.currentTime=vt}catch(e){}v.play().catch(()=>{})}
   const f=Math.min(100,Math.max(0,(vt-s0)/(s1-s0)*100))+'%';$('#ph1').style.left=f;ph2.style.left=f;
-  $('#cap').textContent=vt>=c.at[0]&&vt<=c.at[0]+c.dur?c.caption:'';
+  setCap($('#cap'),vt>=c.at[0]&&vt<=c.at[0]+c.dur?c:null);
   me.raf=requestAnimationFrame(tick);
  };
  tick();
@@ -445,24 +463,26 @@ function renderWS(){
  $('#ws-drop').hidden=!!(P&&P.mode==='video');$('#ws-ed').hidden=!(P&&P.mode==='video');
  if(!P||P.mode!=='video')return;
  if(wv().dataset.u!==P.video){wv().dataset.u=P.video;wv().src=P.video}
+ stemUI();
  $('#chars').replaceChildren(...P.chars.map(c=>el('option',{value:c})));
  const L=$('#ws-list');L.replaceChildren();
  if(!P.clips.length)L.append(el('div',{class:'none'},'No clips yet. Select part of the waveform, then add a character and caption.'));
  P.clips.forEach((c,i)=>L.append(el('div',{class:'it'},
-  el('span',{class:'mono'},`${fmt(c.at[0])}–${fmt(c.at[0]+c.dur)}`),el('b',{},c.char),el('span',{},c.caption),
+  el('span',{class:'mono'},`${fmt(c.at[0])}–${fmt(c.at[0]+c.dur)}`),el('input',{type:'text','aria-label':'Character name',value:c.char,onchange:e=>{const v=e.target.value.trim();if(!v){e.target.value=c.char;return}c.char=v;P.chars=[...new Set(P.clips.map(x=>x.char))];$('#chars').replaceChildren(...P.chars.map(n=>el('option',{value:n})))}}),
+  el('input',{type:'text','aria-label':'Caption',value:c.caption,onchange:e=>{c.caption=e.target.value}}),
   el('span',{class:'row'},el('button',{class:'btn',onclick:()=>{SEL={a:c.at[0],b:c.at[0]+c.dur};wv().currentTime=c.at[0];drawWS();playSel()}},'Play'),
    el('button',{class:'btn',onclick:()=>{P.clips.splice(i,1);P.chars=[...new Set(P.clips.map(x=>x.char))];renderWS()}},'Delete')))));
  requestAnimationFrame(drawWS);
 }
 function drawWS(){
- const cv=$('#ww');if(!P||!P.aud||!cv.clientWidth)return;const d=P.aud.duration;
- drawWave(cv,P.aud,0,d,'#9a9a9a');
+ const cv=$('#ww');const W=P&&(P.voc||P.aud);if(!W||!cv.clientWidth)return;const d=W.duration;
+ drawWave(cv,W,0,d,'#9a9a9a');
  for(const c of P.clips)shade(cv,c.at[0]/d,(c.at[0]+c.dur)/d,'#ffffff30');
  if(SEL){const a=Math.min(SEL.a,SEL.b),b=Math.max(SEL.a,SEL.b);
   shade(cv,Math.max(0,a-PAD)/d,a/d,'#ffffff14');shade(cv,b/d,Math.min(d,b+PAD)/d,'#ffffff14');shade(cv,a/d,b/d,'#ffffff55');
   $('#m-info').textContent=`${fmt(a)} to ${fmt(b)} (${(b-a).toFixed(1)}s), plus ${PAD}s of space each side`}
 }
-function wsPos(e){const r=$('#wwv').getBoundingClientRect();return Math.min(1,Math.max(0,(e.clientX-r.left)/r.width))*(P.aud?P.aud.duration:wv().duration||0)}
+function wsPos(e){const r=$('#wwv').getBoundingClientRect();return Math.min(1,Math.max(0,(e.clientX-r.left)/r.width))*((P.voc||P.aud)?(P.voc||P.aud).duration:wv().duration||0)}
 let drag=null;
 $('#wwv').onpointerdown=e=>{if(!P)return;drag={x:e.clientX,a:wsPos(e)};$('#wwv').setPointerCapture(e.pointerId)};
 $('#wwv').onpointermove=e=>{if(!drag)return;if(Math.abs(e.clientX-drag.x)>4){SEL={a:drag.a,b:wsPos(e)};drawWS()}};
@@ -471,13 +491,13 @@ $('#m-in').onclick=()=>{SEL={a:wv().currentTime,b:SEL?Math.max(SEL.b,wv().curren
 $('#m-out').onclick=()=>{SEL={a:SEL?SEL.a:0,b:wv().currentTime};drawWS()};
 function playSel(){if(!SEL)return toast('Select a line first.');const a=Math.min(SEL.a,SEL.b),b=Math.max(SEL.a,SEL.b),v=wv();v.currentTime=a;v.play();const h=()=>{if(v.currentTime>=b){v.pause();v.removeEventListener('timeupdate',h)}};v.addEventListener('timeupdate',h)}
 $('#m-play').onclick=playSel;
-wv().addEventListener('timeupdate',()=>{if(P&&P.aud)$('#wph').style.left=wv().currentTime/P.aud.duration*100+'%';const t=wv().currentTime,c=P&&P.clips.find(c=>t>=c.at[0]&&t<=c.at[0]+c.dur);$('#wcap').textContent=c?c.caption:''});
+wv().addEventListener('timeupdate',()=>{const W=P&&(P.voc||P.aud);if(W)$('#wph').style.left=wv().currentTime/W.duration*100+'%';const t=wv().currentTime,c=P&&P.clips.find(c=>t>=c.at[0]&&t<=c.at[0]+c.dur);setCap($('#wcap'),c)});
 $('#f-add').onclick=()=>{
  const ch=$('#f-char').value.trim(),cap=$('#f-cap').value.trim();
  if(!SEL||Math.abs(SEL.b-SEL.a)<.2)return toast('Select a line on the waveform first.');
  if(!ch)return toast('Enter a character name.');
  const at=Math.min(SEL.a,SEL.b),dur=Math.abs(SEL.b-SEL.a);
- P.clips.push({id:'',char:ch,caption:cap,at:[at],dur,ref:slice(P.aud,at,dur),img:null});
+ P.clips.push({id:'',char:ch,caption:cap,at:[at],dur,ref:slice(P.voc||P.aud,at,dur),img:null});
  P.clips.sort((x,y)=>x.at[0]-y.at[0]).forEach((c,i)=>c.id=String(i));
  if(!P.chars.includes(ch))P.chars.push(ch);
  $('#f-cap').value='';SEL=null;$('#m-info').textContent='Clip added. Select the next line.';renderWS();
@@ -496,7 +516,7 @@ $('#f-exp').onclick=async()=>{
   dir.file(b+'.ini',`[data]\r\n\r\ncaption="${c.caption.replace(/"/g,'\u201d')}"\r\ntags=["${c.char}"]\r\ndub_timestamps=[${c.at.map(t=>+t.toFixed(3)).join(', ')}]\r\ndub_characters=["${c.char}"]\r\ndub_only=true\r\n`);
   if(c.ref)dir.file(b+'.wav',wav(c.ref));
  });
- if(P.aud){const bk=ac().createBuffer(1,P.aud.length,P.aud.sampleRate),bd=bk.getChannelData(0);bd.set(P.aud.getChannelData(0));
+ if(P.inst)dir.file('_backing_track.wav',wav(P.inst));else if(P.aud){const bk=ac().createBuffer(1,P.aud.length,P.aud.sampleRate),bd=bk.getChannelData(0);bd.set(P.aud.getChannelData(0));
   for(const c of P.clips){const a=Math.floor(c.at[0]*bk.sampleRate),b=Math.min(bd.length,Math.floor((c.at[0]+c.dur)*bk.sampleRate));bd.fill(0,a,b)}
   dir.file('_backing_track.wav',wav(bk))}
  if(P.src){let vid=P.src;if(!/\.mp4$/i.test(P.src.name))vid=await toMp4(P.src,P.src.name,toast);dir.file('dub_video.mp4',vid)}
@@ -515,8 +535,7 @@ const sid=n=>n.replace(/[^\w.-]/g,'_');
 function renderMP(){
  const home=$('#mp-home'),room=$('#mp-room');
  $('#mp-off').hidden=!!DB;home.hidden=!!ROOM||!DB;room.hidden=!ROOM;
- $('#mp-cp').textContent=P?`${P.title}: ${P.clips.length} clips`:'No project loaded. Open a pack in Singleplayer or make clips in the Workshop first.';
- $('#mp-create').disabled=!(P&&P.clips.length);
+ if(!ROOM)fillPackSelect();else $('#mp-need').hidden=true;
  if(!ROOM)return;
  const m=ROOM.meta,have=!!(P&&P.mode===m.mode&&P.clips.length===m.clips.length);
  $('#mp-c').textContent=ROOM.code;$('#mp-load').hidden=have;
@@ -542,8 +561,16 @@ const pushMe=()=>DB.doc(`rooms/${ROOM.code}/players/${sid(ME.name)}`).set({name:
 async function enter(code){
  const s=await DB.doc('rooms/'+code).get();
  if(!s.exists)return toast('No room with that code.');
- const d=s.data();ROOM={code,meta:d.project,host:d.host,link:d.packUrl||'',players:[],unsub:[]};
- if(P&&P.clips.length&&!(ROOM.host===ME.name)&&P.mode===d.project.mode)applyMeta(d.project);
+ const d=s.data(),m=d.project;
+ if(!(P&&P.fp&&P.fp===m.fp)){
+  const rec=await findPack(m.fp);
+  if(!rec)return showNeed(m,d.packUrl,d.host);
+  toast('Opening your copy of the pack\u2026');
+  try{await loadPackFromStore(rec.id)}catch(e){return toast('Couldn\u2019t open that pack.')}
+ }
+ applyMeta(m);
+ ROOM={code,meta:m,host:d.host,link:d.packUrl||'',players:[],unsub:[]};
+ $('#mp-need').hidden=true;
  ME.chars=new Set();ME.ready=false;await pushMe();
  ROOM.unsub.push(DB.collection(`rooms/${code}/players`).onSnapshot(q=>{ROOM.players=q.docs.map(x=>x.data());renderMP();if(SESSION&&P)renderTally()}));
  ROOM.unsub.push(DB.collection(`rooms/${code}/takes`).onSnapshot(async q=>{
@@ -560,6 +587,8 @@ async function shareTake(c,blob,v){
  try{await DB.doc(`rooms/${ROOM.code}/takes/${c.id}`).set({by:ME.name,mime:blob.type||'audio/webm',b64,v})}catch(e){toast('Couldn’t share that take with the room.')}
 }
 $('#mp-create').onclick=async()=>{
+ if(!$('#mp-pack').value)return toast('Add a pack in the Packs tab first.');
+ try{await loadPackFromStore($('#mp-pack').value)}catch(e){return toast('Couldn\u2019t open that pack.')}
  const A='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';let code='';for(let i=0;i<5;i++)code+=A[Math.floor(Math.random()*A.length)];
  const lk=$('#mp-link').value.trim(),auto='';if(lk&&!/^https:\/\//i.test(lk))return toast('The download link must start with https://');
  try{await DB.doc('rooms/'+code).set({host:ME.name,created:Date.now(),project:meta(),packUrl:lk||auto});await enter(code)}catch(e){toast('Couldn’t create the room.')}
@@ -585,14 +614,14 @@ async function startFinal(dest){
  const T=a.currentTime+.2,master=a.createGain(),src=[];master.connect(a.destination);if(dest)master.connect(dest);
  const voices=[];
  for(const c of P.clips)for(const t of c.at){const r=REC[c.id];if(r)voices.push([t-PAD,r.buf,c.dur]);else if(fill&&c.ref)voices.push([t,c.ref,c.dur])}
- const mus=P.mode==='pack'?P.music:P.aud;
- if(mus){const g=a.createGain();g.gain.value=.28;g.connect(master);
-  if(P.mode==='video')for(const c of P.clips)for(const t of c.at){if(REC[c.id]||fill){g.gain.setValueAtTime(.28,T+Math.max(0,t-.05));g.gain.setValueAtTime(0,T+t);g.gain.setValueAtTime(.28,T+t+c.dur)}}
+ const mus=P.mode==='pack'?P.music:(P.inst||P.aud),mv=$('#wt-vol').value/100;
+ if(mus){const g=a.createGain();g.gain.value=mv;g.connect(master);
+  if(P.mode==='video'&&!P.inst)for(const c of P.clips)for(const t of c.at){if(REC[c.id]||fill){g.gain.setValueAtTime(mv,T+Math.max(0,t-.05));g.gain.setValueAtTime(0,T+t);g.gain.setValueAtTime(mv,T+t+c.dur)}}
   const s=a.createBufferSource();s.buffer=mus;s.connect(g);s.start(T);src.push(s)}
  for(const[t,buf]of voices){if(t+buf.duration<0)continue;const s=a.createBufferSource();s.buffer=buf;s.connect(master);s.start(T+Math.max(0,t),t<0?-t:0);src.push(s)}
  v.currentTime=0;v.muted=true;
  const me={src,raf:0};FIN=me;setTimeout(()=>{if(FIN===me)v.play().catch(()=>{})},200);
- const loop=()=>{if(FIN!==me)return;const c=capAt(v.currentTime);$('#fcap').textContent=c?c.caption:'';me.raf=requestAnimationFrame(loop)};loop();
+ const loop=()=>{if(FIN!==me)return;const c=capAt(v.currentTime);setCap($('#fcap'),c);me.raf=requestAnimationFrame(loop)};loop();
  return new Promise(res=>{v.onended=()=>{if(FIN===me)stopFinal();res()};me.res=res});
 }
 function stopFinal(){if(!FIN)return;const f=FIN;FIN=null;cancelAnimationFrame(f.raf);f.src.forEach(s=>{try{s.stop()}catch(e){}});$('#fvid').pause();$('#fcap').textContent='';$('#wt-play').textContent='Watch';f.res&&f.res()}
@@ -608,7 +637,7 @@ $('#wt-dl').onclick=async()=>{
  rec.ondataavailable=e=>e.data.size&&chunks.push(e.data);
  $('#wt-dl').disabled=true;rec.start(1000);
  let live=true;const draw=()=>{if(!live)return;g.fillStyle='#000';g.fillRect(0,0,w,h);try{g.drawImage(v,0,0,w,h)}catch(e){}
-  const cp=capAt(v.currentTime);if(cp){g.font=`700 ${Math.round(h/20)}px sans-serif`;g.textAlign='center';g.lineWidth=6;g.strokeStyle='#000';g.fillStyle='#fff';g.strokeText(cp.caption,w/2,h*.92,w*.9);g.fillText(cp.caption,w/2,h*.92,w*.9)}
+  const cp=capAt(v.currentTime);if(cp){g.textAlign='center';g.strokeStyle='#000';g.fillStyle='#fff';g.font=`600 ${Math.round(h/34)}px sans-serif`;g.lineWidth=4;g.strokeText(cp.char.toUpperCase(),w/2,h*.92-h/17,w*.9);g.fillText(cp.char.toUpperCase(),w/2,h*.92-h/17,w*.9);g.font=`700 ${Math.round(h/20)}px sans-serif`;g.lineWidth=6;g.strokeText(cp.caption,w/2,h*.92,w*.9);g.fillText(cp.caption,w/2,h*.92,w*.9)}
   $('#wt-st').textContent=`Exporting in real time… ${Math.round(v.currentTime/(v.duration||1)*100)}%`;requestAnimationFrame(draw)};
  draw();$('#wt-play').textContent='Stop';
  await startFinal(dest);live=false;
@@ -620,24 +649,128 @@ $('#wt-dl').onclick=async()=>{
  catch(e){const u=URL.createObjectURL(blob);el('a',{href:u,download:name}).click()}
 };
 
+/* ---------- instrumental and vocals (optional) ---------- */
+let STEM=[];
+const inst=()=>P?(P.mode==='pack'?P.music:P.inst):null;
+function stopStems(){STEM.forEach(s=>{try{s.stop()}catch(e){}});STEM=[]}
+function playStems(){
+ stopStems();if(!P||!(P.voc||P.inst))return;
+ const a=ac(),t=wv().currentTime;a.resume();
+ for(const b of[P.voc,P.inst]){if(!b||t>=b.duration)continue;const s=a.createBufferSource();s.buffer=b;s.connect(a.destination);s.start(0,t);STEM.push(s)}
+}
+wv().addEventListener('play',playStems);
+['pause','seeking','ended'].forEach(n=>wv().addEventListener(n,stopStems));
+wv().addEventListener('seeked',()=>{if(!wv().paused)playStems()});
+function stemUI(){
+ if(!P)return;const bits=[];
+ if(P.inst)bits.push('Instrumental: '+P.instName);if(P.voc)bits.push('Vocals: '+P.vocName);
+ $('#ws-stems').textContent=bits.length?bits.join(' \u00b7 '):'Optional. With both added, you hear the vocals while cutting and only the instrumental while recording.';
+ wv().muted=!!(P.voc||P.inst);
+}
+async function addStem(kind,f){
+ if(!f||!P)return;const buf=await decode(await f.arrayBuffer());
+ if(!buf)return toast('Couldn\u2019t read that audio file.');
+ P[kind]=buf;P[kind+'Name']=f.name;
+ if(kind==='voc')P.clips.forEach(c=>c.ref=slice(P.voc,c.at[0],c.dur));
+ stemUI();drawWS();toast(kind==='voc'?'Vocals added.':'Instrumental added.');
+}
+$('#ws-inst').onchange=e=>{const f=e.target.files[0];e.target.value='';addStem('inst',f)};
+$('#ws-voc').onchange=e=>{const f=e.target.files[0];e.target.value='';addStem('voc',f)};
+
+/* ---------- packs (saved in this browser) ---------- */
+const IDB={
+ db:null,
+ open(){return this.db||(this.db=new Promise((res,rej)=>{const r=indexedDB.open('voicerdub',1);r.onupgradeneeded=()=>{r.result.createObjectStore('meta',{keyPath:'id'});r.result.createObjectStore('blob',{keyPath:'id'})};r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)}))},
+ async run(names,mode,fn){const db=await this.open();return new Promise((res,rej)=>{const t=db.transaction(names,mode);let out;try{out=fn(...names.map(n=>t.objectStore(n)))}catch(e){return rej(e)}t.oncomplete=()=>res(out&&out.result);t.onerror=t.onabort=()=>rej(t.error)})},
+ metas(){return this.run(['meta'],'readonly',m=>m.getAll())},
+ async has(id){return !!(await this.run(['meta'],'readonly',m=>m.get(id)))},
+ add(meta,file){return this.run(['meta','blob'],'readwrite',(m,b)=>{m.put(meta);return b.put({id:meta.id,name:file.name,blob:file})})},
+ blob(id){return this.run(['blob'],'readonly',b=>b.get(id))},
+ remove(id){return this.run(['meta','blob'],'readwrite',(m,b)=>{m.delete(id);return b.delete(id)})}
+};
+async function sha(s){try{const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s));return[...new Uint8Array(b)].slice(0,10).map(x=>x.toString(16).padStart(2,'0')).join('')}catch(e){let x=5381;for(let i=0;i<s.length;i++)x=((x<<5)+x+s.charCodeAt(i))|0;return 'h'+(x>>>0).toString(16)}}
+const isMetaFile=f=>{const n=f.name.split('/').pop();return /\.(txt|ini)$/i.test(n)&&!n.startsWith('_')};
+async function scanPack(file){
+ const z=await JSZip.loadAsync(file),fs=Object.values(z.files).filter(f=>!f.dir),roles={};let sig='',title=file.name.replace(/\.zip$/i,'');
+ const info=fs.find(f=>f.name.split('/').pop()==='_pack_info.ini');
+ if(info){const m=(await info.async('string')).match(/title="([^"]*)"/);if(m)title=m[1]}
+ const metas=fs.filter(isMetaFile).sort((a,b)=>a.name.localeCompare(b.name,undefined,{numeric:true}));
+ if(!metas.length)throw new Error('no clips');
+ for(const f of metas){const t=await f.async('string'),d=parseTxt(t);roles[d.ch]=(roles[d.ch]||0)+1;sig+=f.name.split('/').pop()+'\n'+t+'\n'}
+ return{title,fp:await sha(sig),roles,clips:metas.length};
+}
+async function loadPackFromStore(id){const r=await IDB.blob(id);if(!r)throw new Error('missing');await loadPack(new File([r.blob],r.name,{type:'application/zip'}))}
+async function findPack(fp){if(!fp)return null;try{return(await IDB.metas()).find(x=>x.id===fp)||null}catch(e){return null}}
+async function renderPacks(){
+ const box=$('#pk-list'),q=$('#pk-q').value.trim().toLowerCase();let list=[];
+ try{list=await IDB.metas()}catch(e){$('#pk-st').textContent='This browser won\u2019t let the page save packs (private window?).';return}
+ list=list.filter(x=>x.title.toLowerCase().includes(q)).sort((a,b)=>a.title.localeCompare(b.title));
+ $('#pk-st').textContent=list.length?`${list.length} pack${list.length===1?'':'s'}`:(q?'No packs match that search.':'No packs yet. Add a pack to get started.');
+ box.replaceChildren();
+ for(const x of list){
+  const n=Object.keys(x.roles).length,lines=Object.values(x.roles).reduce((s,v)=>s+v,0);
+  box.append(el('div',{class:'pk'},
+   el('div',{},el('b',{},x.title),el('small',{},`${n} Role${n===1?'':'s'} \u00b7 ${lines} lines \u00b7 ${(x.size/1e6).toFixed(1)} MB`)),
+   el('div',{class:'row'},
+    el('button',{class:'btn pri',onclick:async()=>{try{await loadPackFromStore(x.id);SESSION=false;show('sp')}catch(e){toast('Couldn\u2019t open that pack.')}}},'Play singleplayer'),
+    el('button',{class:'btn',onclick:async()=>{await IDB.remove(x.id);renderPacks()}},'Remove'))));
+ }
+}
+$('#pk-add').onchange=async e=>{
+ const fs=[...e.target.files];e.target.value='';
+ for(const f of fs){
+  try{$('#pk-st').textContent=`Reading ${f.name}\u2026`;const s=await scanPack(f);
+   if(await IDB.has(s.fp)){toast(`${s.title} is already in your Packs.`);continue}
+   await IDB.add({id:s.fp,title:s.title,file:f.name,size:f.size,roles:s.roles,clips:s.clips,added:Date.now()},f);
+  }catch(x){toast(`Couldn\u2019t add ${f.name}. Is it a dub pack zip?`)}
+ }
+ renderPacks();
+};
+$('#pk-q').oninput=renderPacks;
+async function fillPackSelect(){
+ const sel=$('#mp-pack');let list=[];try{list=await IDB.metas()}catch(e){}
+ list.sort((a,b)=>a.title.localeCompare(b.title));const cur=sel.value,key=list.map(x=>x.id).join();
+ if(sel.dataset.k!==key){sel.dataset.k=key;sel.replaceChildren(...list.map(x=>el('option',{value:x.id},`${x.title} (${Object.keys(x.roles).length} roles)`)));if(list.some(x=>x.id===cur))sel.value=cur}
+ $('#mp-cp').textContent=list.length?'':'No packs yet. Add one in the Packs tab first.';
+ $('#mp-create').disabled=!list.length;
+}
+function showNeed(m,link,host){
+ $('#mp-need').hidden=false;
+ $('#need-t').textContent=`You don\u2019t have \u201c${m.title||m.file}\u201d in your Packs. Ask ${host||'the owner of the room'} for it, then add it in the Packs tab.`;
+ const a=$('#need-dl');a.hidden=!link;if(link)a.href=link;
+}
+$('#need-go').onclick=()=>show('pk');
+
 /* ---------- video errors + converter ---------- */
 function showVidErr(on){$('#verr').hidden=!on}
 $('#verr-go').onclick=()=>{SESSION=false;show('cv')};$('#verr-x').onclick=()=>showVidErr(false);
 let FF=null;
 async function getFF(say){
  if(FF)return FF;
- say('Loading the converter (about 25 MB, first time only)…');
- await new Promise((res,rej)=>{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/@ffmpeg/ffmpeg@0.11.6/dist/ffmpeg.min.js';s.onload=res;s.onerror=()=>rej(new Error('couldn’t load the converter, check your connection'));document.head.append(s)});
- const ff=FFmpeg.createFFmpeg({log:false,corePath:'https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.11.0/dist/ffmpeg-core.js'});
- await ff.load();FF=ff;return ff;
+ say('Loading the converter (about 30 MB, first time only)\u2026');
+ const load=src=>new Promise((res,rej)=>{const s=document.createElement('script');s.src=src;s.onload=res;s.onerror=()=>rej(new Error('couldn\u2019t load the converter, check your connection'));document.head.append(s)});
+ const J='https://cdn.jsdelivr.net/npm/',core=J+'@ffmpeg/core@0.12.6/dist/umd/';
+ await load(J+'@ffmpeg/util@0.12.1/dist/umd/index.js');
+ await load(J+'@ffmpeg/ffmpeg@0.12.10/dist/umd/ffmpeg.js');
+ const{toBlobURL}=FFmpegUtil,ff=new FFmpegWASM.FFmpeg();
+ await ff.load({
+  classWorkerURL:await toBlobURL(J+'@ffmpeg/ffmpeg@0.12.10/dist/umd/814.ffmpeg.js','text/javascript'),
+  coreURL:await toBlobURL(core+'ffmpeg-core.js','text/javascript'),
+  wasmURL:await toBlobURL(core+'ffmpeg-core.wasm','application/wasm')
+ });
+ FF=ff;return ff;
 }
 async function toMp4(blob,name,say){
  const ff=await getFF(say),inn='in_'+name.replace(/[^\w.]/g,'_');
- ff.FS('writeFile',inn,new Uint8Array(await blob.arrayBuffer()));
- ff.setProgress(({ratio})=>say(`Converting video… ${Math.min(99,Math.max(0,Math.round(ratio*100)))}%`));
- await ff.run('-i',inn,'-c:v','libx264','-preset','ultrafast','-crf','27','-vf',"scale=-2:'min(720,ih)'",'-pix_fmt','yuv420p','-c:a','aac','-b:a','128k','-movflags','+faststart','out.mp4');
- const out=ff.FS('readFile','out.mp4');ff.FS('unlink',inn);ff.FS('unlink','out.mp4');
- return new Blob([out.buffer],{type:'video/mp4'});
+ await ff.writeFile(inn,new Uint8Array(await blob.arrayBuffer()));
+ const pr=({progress})=>say(`Converting video\u2026 ${Math.min(99,Math.max(0,Math.round(progress*100)))}%`);
+ ff.on('progress',pr);
+ try{
+  const rc=await ff.exec(['-i',inn,'-c:v','libx264','-preset','ultrafast','-crf','27','-vf',"scale=-2:'min(720,ih)'",'-pix_fmt','yuv420p','-c:a','aac','-b:a','128k','-movflags','+faststart','out.mp4']);
+  if(rc!==0)throw new Error('the video couldn\u2019t be converted');
+ }finally{ff.off('progress',pr)}
+ const out=await ff.readFile('out.mp4');await ff.deleteFile(inn);await ff.deleteFile('out.mp4');
+ return new Blob([out],{type:'video/mp4'});
 }
 async function convertPack(file,say){
  say('Reading pack…');
