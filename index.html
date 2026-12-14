@@ -639,13 +639,15 @@ async function shareTake(c,blob,v){
  try{await DB.doc(`rooms/${ROOM.code}/takes/${c.id}`).set({by:ME.name,mime:blob.type||'audio/webm',b64,v})}catch(e){toast('Couldn’t share that take with the room.')}
 }
 $('#mp-create').onclick=async()=>{
+ if(!ME.name)return toast('Choose a username first (top-right).');
+ if(!DB)return toast('Rooms could not connect to the database. Refresh the page and try again.');
  if(!$('#mp-pack').value)return toast('Add a pack in the Packs tab first.');
  try{await loadPackFromStore($('#mp-pack').value)}catch(e){return toast('Couldn\u2019t open that pack.')}
  const A='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';let code='';for(let i=0;i<5;i++)code+=A[Math.floor(Math.random()*A.length)];
  const lk=$('#mp-link').value.trim(),auto='';if(lk&&!/^https:\/\//i.test(lk))return toast('The download link must start with https://');
- try{await DB.doc('rooms/'+code).set({host:ME.name,created:Date.now(),project:meta(),packUrl:lk||auto});await enter(code)}catch(e){toast('Couldn’t create the room.')}
+ try{await DB.doc('rooms/'+code).set({host:ME.name,created:Date.now(),project:meta(),packUrl:lk||auto});await enter(code)}catch(e){console.error('Voicer Dub room creation failed:',e);toast('Room error: '+(e.code||e.message||String(e)));}
 };
-$('#mp-join').onclick=()=>{const c=$('#mp-code').value.trim().toUpperCase();if(c.length<5)return toast('Codes have 5 characters.');enter(c).catch(()=>toast('Couldn’t join that room.'))};
+$('#mp-join').onclick=()=>{const c=$('#mp-code').value.trim().toUpperCase();if(c.length<5)return toast('Codes have 5 characters.');enter(c).catch(e=>{console.error('Voicer Dub room join failed:',e);toast('Room error: '+(e.code||e.message||String(e)));})};
 $('#mp-leave').onclick=()=>{ROOM.unsub.forEach(u=>{try{u()}catch(e){}});ROOM=null;SESSION=false;renderMP()};
 $('#mp-file').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
  try{if(/\.zip$/i.test(f.name))await loadPack(f);else await loadVideo(f);applyMeta(ROOM.meta)}catch(x){toast('Couldn’t open that file.')}renderMP()};
@@ -839,11 +841,10 @@ async function getFF(say){
    let ff;
    try{
     say('Preparing the video converter…');
-    const classWorkerURL=await toBlobURL(`${base}@ffmpeg/ffmpeg@${versions.ffmpeg}/dist/umd/814.ffmpeg.js`,'text/javascript');
     const coreURL=await toBlobURL(root+'ffmpeg-core.js','text/javascript');
     const wasmURL=await toBlobURL(root+'ffmpeg-core.wasm','application/wasm');
     ff=new FFmpegWASM.FFmpeg();
-    await ff.load({classWorkerURL,coreURL,wasmURL});
+    await ff.load({coreURL,wasmURL});
     FF=ff;
     return ff;
    }catch(err){
@@ -851,7 +852,7 @@ async function getFF(say){
     try{ff?.terminate()}catch(e){}
    }
   }
-  throw new Error('The matching FFmpeg 0.12.10 engine could not be imported from either CDN. Check your connection, disable content blockers for this page, and try again. Technical detail: '+(lastError?.message||String(lastError||'unknown loader error')));
+  throw new Error('FFmpeg could not initialise its video engine from either CDN. Check your connection, disable content blockers for this page, and try again. Technical detail: '+(lastError?.message||String(lastError||'unknown loader error')));
  })();
  try{return await FF_LOADING}finally{FF_LOADING=null}
 }
