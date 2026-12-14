@@ -801,29 +801,57 @@ async function getFF(say){
  if(FF)return FF;
  if(FF_LOADING)return FF_LOADING;
  FF_LOADING=(async()=>{
-  say('Loading the converter. Keep this page open; the first download is about 30 MB…');
-  const load=src=>new Promise((res,rej)=>{
-   const existing=[...document.scripts].find(x=>x.src===src);
-   if(existing){if(existing.dataset.loaded==='yes')return res();existing.addEventListener('load',res,{once:true});existing.addEventListener('error',()=>rej(new Error('Could not download '+src)),{once:true});return}
-   const s=document.createElement('script');s.src=src;s.async=true;
-   s.onload=()=>{s.dataset.loaded='yes';res()};
-   s.onerror=()=>rej(new Error('Could not download the converter library. Check your internet connection and try again.'));
-   document.head.append(s);
-  });
-  const J='https://cdn.jsdelivr.net/npm/',core=J+'@ffmpeg/core@0.12.6/dist/umd/';
-  await load(J+'@ffmpeg/util@0.12.1/dist/umd/index.js');
-  await load(J+'@ffmpeg/ffmpeg@0.12.10/dist/umd/ffmpeg.js');
-  if(!window.FFmpegUtil||!window.FFmpegWASM)throw new Error('The converter libraries did not initialise. Try opening this page in Chrome or Safari.');
-  const{toBlobURL}=FFmpegUtil,ff=new FFmpegWASM.FFmpeg();
-  try{
-   say('Preparing the video converter…');
-   await ff.load({
-    classWorkerURL:await toBlobURL(J+'@ffmpeg/ffmpeg@0.12.10/dist/umd/814.ffmpeg.js','text/javascript'),
-    coreURL:await toBlobURL(core+'ffmpeg-core.js','text/javascript'),
-    wasmURL:await toBlobURL(core+'ffmpeg-core.wasm','application/wasm')
-   });
-  }catch(err){throw new Error('The converter could not start in this browser. Try the latest Chrome or Safari, close other tabs, and retry. Details: '+(err?.message||String(err)))}
-  FF=ff;return ff;
+  say('Loading the converter engine. Keep this page open; the first download is about 30 MB…');
+  const versions={util:'0.12.1',ffmpeg:'0.12.10',core:'0.12.6'};
+  const mirrors=['https://cdn.jsdelivr.net/npm/','https://unpkg.com/'];
+  const loadScript=async(pkg,version,path)=>{
+   let lastError;
+   for(const base of mirrors){
+    const src=`${base}@ffmpeg/${pkg}@${version}/${path}`;
+    try{
+     let existing=[...document.scripts].find(x=>x.src===src);
+     if(existing){
+      if(existing.dataset.loaded==='yes')return;
+      if(existing.dataset.failed==='yes')existing.remove();
+      else await new Promise((resolve,reject)=>{existing.addEventListener('load',resolve,{once:true});existing.addEventListener('error',()=>reject(new Error('Could not load '+src)),{once:true})});
+      if(existing.dataset.loaded==='yes')return;
+     }
+     const script=document.createElement('script');script.src=src;script.async=true;
+     await new Promise((resolve,reject)=>{
+      const timer=setTimeout(()=>reject(new Error('Timed out loading '+src)),20000);
+      script.onload=()=>{clearTimeout(timer);script.dataset.loaded='yes';resolve()};
+      script.onerror=()=>{clearTimeout(timer);script.dataset.failed='yes';script.remove();reject(new Error('Could not download '+src))};
+      document.head.append(script);
+     });
+     return;
+    }catch(e){lastError=e}
+   }
+   throw new Error('Could not load '+pkg+' from either CDN. '+(lastError?.message||''));
+  };
+  await loadScript('util',versions.util,'dist/umd/index.js');
+  await loadScript('ffmpeg',versions.ffmpeg,'dist/umd/ffmpeg.js');
+  if(!window.FFmpegUtil||!window.FFmpegWASM)throw new Error('The FFmpeg libraries downloaded but did not initialise.');
+  const{toBlobURL}=FFmpegUtil;
+  const corePath=`@ffmpeg/core@${versions.core}/dist/umd/`;
+  let lastError;
+  for(const base of mirrors){
+   const root=base+corePath;
+   let ff;
+   try{
+    say('Preparing the video converter…');
+    const classWorkerURL=await toBlobURL(`${base}@ffmpeg/ffmpeg@${versions.ffmpeg}/dist/umd/814.ffmpeg.js`,'text/javascript');
+    const coreURL=await toBlobURL(root+'ffmpeg-core.js','text/javascript');
+    const wasmURL=await toBlobURL(root+'ffmpeg-core.wasm','application/wasm');
+    ff=new FFmpegWASM.FFmpeg();
+    await ff.load({classWorkerURL,coreURL,wasmURL});
+    FF=ff;
+    return ff;
+   }catch(err){
+    lastError=err;
+    try{ff?.terminate()}catch(e){}
+   }
+  }
+  throw new Error('The FFmpeg engine could not be imported from either CDN. Check your connection, disable content blockers for this page, and try again. Technical detail: '+(lastError?.message||String(lastError||'unknown loader error')));
  })();
  try{return await FF_LOADING}finally{FF_LOADING=null}
 }
