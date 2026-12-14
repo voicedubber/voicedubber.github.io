@@ -1082,21 +1082,32 @@ async function getFF(say){
   let lastError;
   for(const base of mirrors){
    const root=base+corePath;
-   let ff;
+   let ff,workerBlobURL;
    try{
     say('Preparing the video converter…');
     const coreURL=await toBlobURL(root+'ffmpeg-core.js','text/javascript');
     const wasmURL=await toBlobURL(root+'ffmpeg-core.wasm','application/wasm');
+
+    // The UMD build starts a separate worker. Fetch that worker and give it a
+    // blob URL so the browser does not try to start a worker on the CDN origin.
+    const workerURL=base+`@ffmpeg/ffmpeg@${versions.ffmpeg}/dist/umd/814.ffmpeg.js`;
+    const workerResponse=await fetch(workerURL,{mode:'cors',cache:'force-cache'});
+    if(!workerResponse.ok)throw new Error('Could not download the FFmpeg worker (HTTP '+workerResponse.status+').');
+    const workerCode=await workerResponse.text();
+    workerBlobURL=URL.createObjectURL(new Blob([workerCode],{type:'text/javascript'}));
+
     ff=new FFmpegWASM.FFmpeg();
-    await ff.load({coreURL,wasmURL});
+    await ff.load({classWorkerURL:workerBlobURL,coreURL,wasmURL});
+    URL.revokeObjectURL(workerBlobURL);
     FF=ff;
     return ff;
    }catch(err){
     lastError=err;
+    if(workerBlobURL)URL.revokeObjectURL(workerBlobURL);
     try{ff?.terminate()}catch(e){}
    }
   }
-  throw new Error('FFmpeg could not initialise its video engine from either CDN. Check your connection, disable content blockers for this page, and try again. Technical detail: '+(lastError?.message||String(lastError||'unknown loader error')));
+  throw new Error('FFmpeg could not initialise its video engine. Check your connection or content blocker. Technical detail: '+(lastError?.message||String(lastError||'unknown loader error')));
  })();
  try{return await FF_LOADING}finally{FF_LOADING=null}
 }
