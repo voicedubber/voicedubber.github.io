@@ -213,6 +213,7 @@ label.f{display:block;color:var(--m);font-size:13px;margin:12px 0 5px}
   <label class="f">Who has each role</label><div class="plist" id="mp-roles"></div>
   <label class="f">Players</label><div class="plist" id="mp-players"></div>
   <div class="row" style="margin-top:18px"><button class="btn pri" id="mp-go">Start dubbing</button><button class="btn pri" id="mp-watch">Watch dub</button></div><p class="mono" id="mp-hint"></p>
+  <div id="mp-board" class="card" style="margin-top:16px;background:#000" hidden><b>Leaderboard</b><div class="plist" id="mp-board-list"></div><p class="mono" id="mp-board-note"></p></div>
  </div>
  <p id="mp-off" class="mono" hidden>Rooms couldn’t connect. Check your internet connection and refresh the page.</p>
 </section>
@@ -611,14 +612,47 @@ function showClip(){
 }
 function env(buf,t0,n,hop){const d=buf.getChannelData(0),sr=buf.sampleRate,w=Math.floor(hop*sr),o=new Float32Array(n);for(let k=0;k<n;k++){const a=Math.floor((t0+k*hop)*sr);let s=0,m=0;for(let i=Math.max(0,a);i<Math.min(d.length,a+w);i+=4){s+=d[i]*d[i];m++}o[k]=m?Math.sqrt(s/m):0}return o}
 function corr(a,b){const n=a.length;let ma=0,mb=0;for(let i=0;i<n;i++){ma+=a[i];mb+=b[i]}ma/=n;mb/=n;let x=0,ya=0,yb=0;for(let i=0;i<n;i++){const p=a[i]-ma,q=b[i]-mb;x+=p*q;ya+=p*p;yb+=q*q}return ya&&yb?x/Math.sqrt(ya*yb):0}
+function rms(buf,t0,dur){
+ if(!buf)return 0;const d=buf.getChannelData(0),sr=buf.sampleRate,a=Math.max(0,Math.floor(t0*sr)),b=Math.min(d.length,Math.floor((t0+dur)*sr));
+ if(b<=a)return 0;let s=0,n=0;for(let i=a;i<b;i+=3){s+=d[i]*d[i];n++}return n?Math.sqrt(s/n):0;
+}
+function pitchOf(buf,t0,dur){
+ if(!buf)return 0;const sr=buf.sampleRate,d=buf.getChannelData(0),a=Math.max(0,Math.floor(t0*sr)),b=Math.min(d.length,Math.floor((t0+dur)*sr));
+ if(b-a<1024)return 0;
+ const f=Math.max(1,Math.round(sr/8000)),m=Math.floor((b-a)/f),x=new Float32Array(m);
+ for(let i=0;i<m;i++){let s=0;for(let j=0;j<f&&a+i*f+j<b;j++)s+=d[a+i*f+j];x[i]=s/f}
+ const rsr=sr/f,W=1024,lmin=Math.max(2,Math.floor(rsr/500)),lmax=Math.min(Math.floor(rsr/70),Math.floor(W/2)),notes=[];
+ for(let off=0;off+W<=x.length;off+=512){
+  let e=0;for(let i=0;i<W;i++)e+=x[off+i]*x[off+i];if(e/W<1e-6)continue;
+  let bestL=0,bestC=0;
+  for(let l=lmin;l<=lmax;l++){
+   let num=0,da=0,db=0;
+   for(let i=0;i<W-l;i++){num+=x[off+i]*x[off+i+l];da+=x[off+i]*x[off+i];db+=x[off+i+l]*x[off+i+l]}
+   const cc=num/Math.sqrt(da*db+1e-12);if(cc>bestC){bestC=cc;bestL=l}
+  }
+  if(bestL&&bestC>.35)notes.push(69+12*Math.log2((rsr/bestL)/440));
+ }
+ if(!notes.length)return 0;notes.sort((p,q)=>p-q);return notes[Math.floor(notes.length/2)];
+}
 function score(c,buf){
- if(!c||!c.ref)return{};const hop=.02,n=Math.max(5,Math.floor(c.dur/hop)),R=env(c.ref,0,n,hop),L=Math.round(.6/hop),base=Math.round(PAD/hop),S=env(buf,0,n+base*2+L*2,hop);
+ if(!c||!c.ref)return{};
+ const hop=.02,n=Math.max(5,Math.floor(c.dur/hop)),R=env(c.ref,0,n,hop),L=Math.round(.6/hop),base=Math.round(PAD/hop),S=env(buf,0,n+base*2+L*2,hop);
  let best=-1,bl=0;
  for(let l=-L;l<=L;l++){if(base+l<0)continue;const seg=S.subarray(base+l,base+l+n);if(seg.length<n)continue;const cc=corr(R,seg);if(cc>best){best=cc;bl=l}}
- return{acc:Math.round(Math.min(1,Math.max(0,(best-.05)/.65))*100),off:Math.round(bl*hop*1000)};
+ const off=Math.round(bl*hop*1000);
+ const tacc=Math.round(Math.min(1,Math.max(0,(best-.05)/.65))*100*Math.max(0,1-Math.abs(off)/400));
+ const rv=rms(c.ref,0,c.dur),lv=rms(buf,PAD,c.dur),db=Math.round(20*Math.log10((lv+1e-7)/(rv+1e-7)));
+ const vacc=Math.max(0,Math.min(100,Math.round(100-Math.abs(db)*7)));
+ const rp=pitchOf(c.ref,0,c.dur),lp=pitchOf(buf,PAD,c.dur);
+ let pacc=0,pd=null;
+ if(rp&&lp){pd=Math.round((lp-rp)*100);pacc=Math.max(0,Math.min(100,Math.round(100-Math.abs(lp-rp)*20)))}
+ const acc=rp&&lp?Math.round(tacc*.5+vacc*.25+pacc*.25):Math.round(tacc*.65+vacc*.35);
+ return{acc,tacc,vacc,pacc,off,db,pd};
 }
 function showAcc(c){const r=REC[c.id],b=$('#acc');b.replaceChildren();if(!r||r.acc==null)return;
- b.append(el('b',{style:'font-size:28px'},r.acc+'%'),el('span',{class:'mono'},' accuracy'),el('div',{class:'mono'},Math.abs(r.off)<80?'Timing on the beat':`Timing ${Math.abs(r.off)}ms ${r.off>0?'late':'early'}`))}
+ b.append(el('b',{style:'font-size:28px'},r.acc+'%'),el('span',{class:'mono'},' accuracy'));
+ b.append(el('div',{class:'mono'},`Timing ${r.tacc==null?'–':r.tacc+'%'} · Pitch ${r.pacc==null?'–':r.pacc+'%'} · Volume ${r.vacc==null?'–':r.vacc+'%'}`));
+ b.append(el('div',{class:'mono'},Math.abs(r.off)<80?'Timing on the beat':`Timing ${Math.abs(r.off)}ms ${r.off>0?'late':'early'}`))}
 function renderTally(){
  const box=$('#tally');box.replaceChildren();
  for(const ch of P.chars){
@@ -889,7 +923,23 @@ function renderMP(){
   R.append(el('div',{class:'p'},el('b',{},ch),el('span',{class:'mono'},hs.length?hs.join(', '):'Nobody yet (original voice)')))}
  $('#mp-go').disabled=!(have&&ME.chars.size);
  $('#mp-watch').disabled=!(any&&all&&have);
- $('#mp-hint').textContent=!any?'Choose roles to get started.':all?'Everyone is done. Ready to watch.':`Waiting on ${waiting.join(', ')}.`;
+ $('#mp-hint').textContent=!any?'Choose roles to get started.':all?'Everyone is done. Check the leaderboard, then watch.':`Waiting on ${waiting.join(', ')}.`;
+ const board=$('#mp-board');board.hidden=!(all&&any);if(!board.hidden)renderBoard();
+}
+function renderBoard(){
+ const list=$('#mp-board-list');list.replaceChildren();
+ const stats={};
+ for(const c of P.clips){
+  const r=REC[c.id];if(!r||!r.by||r.acc==null)continue;
+  const s=stats[r.by]||(stats[r.by]={n:0,acc:0,t:0,v:0,p:0});
+  s.n++;s.acc+=r.acc;s.t+=r.tacc||r.acc;s.v+=r.vacc||0;s.p+=r.pacc||0;
+ }
+ const rows=Object.entries(stats).map(([name,s])=>({name,n:s.n,avg:Math.round(s.acc/s.n),t:Math.round(s.t/s.n),v:Math.round(s.v/s.n),p:Math.round(s.p/s.n)})).sort((a,b)=>b.avg-a.avg);
+ if(!rows.length){list.append(el('div',{class:'none'},'No scored takes yet.'));$('#mp-board-note').textContent='';return}
+ rows.forEach((r,i)=>list.append(el('div',{class:'p'},
+  el('span',{},el('b',{style:i===0?'color:#fff':''},`#${i+1} ${r.name}`),'  ',el('span',{class:'mono'},`${r.n} take${r.n===1?'':'s'}`)),
+  el('span',{class:'mono'},`${r.avg}% · T ${r.t}% P ${r.p}% V ${r.v}%${i===0?' \uD83C\uDF89':''}`))));
+ $('#mp-board-note').textContent='Ranked by average accuracy per take (timing 50%, pitch 25%, volume 25%).';
 }
 const pushMe=()=>DB.doc(`rooms/${ROOM.code}/players/${sid(ME.name)}`).set({name:ME.name,chars:[...ME.chars],ready:!!ME.ready,t:Date.now()});
 async function enter(code){
@@ -915,7 +965,9 @@ async function enter(code){
  ROOM.unsub.push(DB.collection(`rooms/${code}/players`).onSnapshot(q=>{ROOM.players=q.docs.map(x=>x.data());renderMP();if(SESSION&&P)renderTally()},e=>{console.error('Voicer Dub player listener failed:',e);toast('Room player list error: '+(e.code||e.message||String(e)));}));
  ROOM.unsub.push(DB.collection(`rooms/${code}/takes`).onSnapshot(async q=>{
   for(const x of q.docs){const t=x.data(),cur=REC[x.id];if(cur&&cur.v===t.v)continue;
-   try{const ab=await (await fetch(`data:${t.mime};base64,${t.b64}`)).arrayBuffer(),buf=await decode(ab);if(buf)REC[x.id]={buf,by:t.by,v:t.v,...score(P&&P.clips.find(c=>c.id===x.id),buf)}}catch(e){}}
+   try{const ab=await (await fetch(`data:${t.mime};base64,${t.b64}`)).arrayBuffer(),buf=await decode(ab);
+    if(buf){const m=t.acc!=null?{acc:t.acc,tacc:t.tacc,vacc:t.vacc,pacc:t.pacc,off:t.off}:score(P&&P.clips.find(c=>c.id===x.id),buf);REC[x.id]={buf,by:t.by,v:t.v,...m}}
+   }catch(e){}}
   renderMP();if(SESSION&&P&&!RUN)showClip();
  }));
  renderMP();toast('Choose your role or roles below.');
@@ -924,7 +976,8 @@ async function shareTake(c,blob,v){
  if(!ROOM||!DB)return;
  const b64=await new Promise(r=>{const f=new FileReader();f.onload=()=>r(String(f.result).split(',')[1]);f.readAsDataURL(blob)});
  if(b64.length>230000)return toast('That take is too long to share with the room. Keep it local or record it shorter.');
- try{await DB.doc(`rooms/${ROOM.code}/takes/${c.id}`).set({by:ME.name,mime:blob.type||'audio/webm',b64,v})}catch(e){toast('Couldn’t share that take with the room.')}
+ const r=REC[c.id]||{};
+ try{await DB.doc(`rooms/${ROOM.code}/takes/${c.id}`).set({by:ME.name,mime:blob.type||'audio/webm',b64,v,acc:r.acc,tacc:r.tacc,vacc:r.vacc,pacc:r.pacc,off:r.off})}catch(e){toast('Couldn’t share that take with the room.')}
 }
 $('#mp-create').onclick=async()=>{
  if(!ME.name)return toast('Choose a username first (top-right).');
