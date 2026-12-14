@@ -250,7 +250,7 @@ label.f{display:block;color:var(--m);font-size:13px;margin:12px 0 5px}
  <p class="lead">If your pack doesn’t work because of an error video type, put it in here and use the new one.</p>
  <div class="card" style="max-width:720px">
   <label class="btn pri">Choose pack (.zip)<input id="cv-zip" type="file" accept=".zip" hidden></label>
-  <p class="mono" id="cv-st" style="margin:14px 0 0">It turns the pack’s video into MP4 and saves a new zip. The first run downloads the converter (about 30 MB) and long videos can take several minutes.</p>
+  <p class="mono" id="cv-st" style="margin:14px 0 0">It turns the pack’s video into MP4 and saves a new zip. The converter is hosted on this site; the first run loads about 30 MB and long videos can take several minutes.</p>
  </div>
 </section>
 
@@ -294,6 +294,7 @@ label.f{display:block;color:var(--m);font-size:13px;margin:12px 0 5px}
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script src="ffmpeg/ffmpeg.js"></script>
 <script>
 (()=>{
 'use strict';
@@ -1043,71 +1044,45 @@ $('#need-go').onclick=()=>show('pk');
 function showVidErr(on){$('#verr').hidden=!on}
 $('#verr-go').onclick=()=>{SESSION=false;show('cv')};$('#verr-x').onclick=()=>showVidErr(false);
 let FF=null,FF_LOADING=null;
+// ffmpeg.js is hosted with the site, so its worker (814.ffmpeg.js) is resolved
+// from this same origin too. Passing classWorkerURL makes ffmpeg.wasm start a
+// module worker, where importScripts() of the UMD core fails. Let the library
+// create its own classic worker next to ffmpeg.js instead.
+const ffBase=()=>{
+ const s=[...document.scripts].find(x=>/\/ffmpeg\.js(\?|$)/.test(x.src));
+ return s?new URL('./',s.src).href:new URL('ffmpeg/',document.baseURI).href;
+};
+async function checkFFFiles(base,say){
+ for(const n of ['814.ffmpeg.js','ffmpeg-core.js','ffmpeg-core.wasm']){
+  say('Checking converter file: ffmpeg/'+n+'…');
+  let r;
+  try{r=await fetch(new URL(n,base).href,{method:'HEAD',cache:'no-store'})}
+  catch(e){throw new Error('Could not reach the local converter files. Upload the ffmpeg folder to your site.')}
+  if(!r.ok&&r.status!==405)throw new Error('Missing converter file ffmpeg/'+n+' (HTTP '+r.status+'). Upload all four files from the ffmpeg folder.');
+ }
+}
 async function getFF(say){
  if(FF)return FF;
  if(FF_LOADING)return FF_LOADING;
  FF_LOADING=(async()=>{
-  say('Loading the converter engine. Keep this page open; the first download is about 30 MB…');
-  const versions={util:'0.12.1',ffmpeg:'0.12.10',core:'0.12.10'};
-  const mirrors=['https://cdn.jsdelivr.net/npm/','https://unpkg.com/'];
-  const loadScript=async(pkg,version,path)=>{
-   let lastError;
-   for(const base of mirrors){
-    const src=`${base}@ffmpeg/${pkg}@${version}/${path}`;
-    try{
-     let existing=[...document.scripts].find(x=>x.src===src);
-     if(existing){
-      if(existing.dataset.loaded==='yes')return;
-      if(existing.dataset.failed==='yes')existing.remove();
-      else await new Promise((resolve,reject)=>{existing.addEventListener('load',resolve,{once:true});existing.addEventListener('error',()=>reject(new Error('Could not load '+src)),{once:true})});
-      if(existing.dataset.loaded==='yes')return;
-     }
-     const script=document.createElement('script');script.src=src;script.async=true;
-     await new Promise((resolve,reject)=>{
-      const timer=setTimeout(()=>reject(new Error('Timed out loading '+src)),20000);
-      script.onload=()=>{clearTimeout(timer);script.dataset.loaded='yes';resolve()};
-      script.onerror=()=>{clearTimeout(timer);script.dataset.failed='yes';script.remove();reject(new Error('Could not download '+src))};
-      document.head.append(script);
-     });
-     return;
-    }catch(e){lastError=e}
-   }
-   throw new Error('Could not load '+pkg+' from either CDN. '+(lastError?.message||''));
-  };
-  await loadScript('util',versions.util,'dist/umd/index.js');
-  await loadScript('ffmpeg',versions.ffmpeg,'dist/umd/ffmpeg.js');
-  if(!window.FFmpegUtil||!window.FFmpegWASM)throw new Error('The FFmpeg libraries downloaded but did not initialise.');
-  const{toBlobURL}=FFmpegUtil;
-  const corePath=`@ffmpeg/core@${versions.core}/dist/umd/`;
-  let lastError;
-  for(const base of mirrors){
-   const root=base+corePath;
-   let ff,workerBlobURL;
-   try{
-    say('Preparing the video converter…');
-    const coreURL=await toBlobURL(root+'ffmpeg-core.js','text/javascript');
-    const wasmURL=await toBlobURL(root+'ffmpeg-core.wasm','application/wasm');
-
-    // The UMD build starts a separate worker. Fetch that worker and give it a
-    // blob URL so the browser does not try to start a worker on the CDN origin.
-    const workerURL=base+`@ffmpeg/ffmpeg@${versions.ffmpeg}/dist/umd/814.ffmpeg.js`;
-    const workerResponse=await fetch(workerURL,{mode:'cors',cache:'force-cache'});
-    if(!workerResponse.ok)throw new Error('Could not download the FFmpeg worker (HTTP '+workerResponse.status+').');
-    const workerCode=await workerResponse.text();
-    workerBlobURL=URL.createObjectURL(new Blob([workerCode],{type:'text/javascript'}));
-
-    ff=new FFmpegWASM.FFmpeg();
-    await ff.load({classWorkerURL:workerBlobURL,coreURL,wasmURL});
-    URL.revokeObjectURL(workerBlobURL);
-    FF=ff;
-    return ff;
-   }catch(err){
-    lastError=err;
-    if(workerBlobURL)URL.revokeObjectURL(workerBlobURL);
-    try{ff?.terminate()}catch(e){}
-   }
+  say('Loading the converter engine from this site. Keep the page open; the first load is about 30 MB…');
+  if(!window.FFmpegWASM||typeof window.FFmpegWASM.FFmpeg!=='function')
+   throw new Error('Converter script ffmpeg/ffmpeg.js did not load. Upload the ffmpeg folder to your site.');
+  const base=ffBase();
+  await checkFFFiles(base,say);
+  const coreURL=new URL('ffmpeg-core.js',base).href;
+  const wasmURL=new URL('ffmpeg-core.wasm',base).href;
+  say('Preparing the video converter…');
+  let ff;
+  try{
+   ff=new FFmpegWASM.FFmpeg();
+   await ff.load({coreURL,wasmURL});
+   FF=ff;
+   return ff;
+  }catch(err){
+   try{ff&&ff.terminate()}catch(e){}
+   throw new Error('FFmpeg could not start its video engine. '+(err&&err.message||String(err||'unknown error')));
   }
-  throw new Error('FFmpeg could not initialise its video engine. Check your connection or content blocker. Technical detail: '+(lastError?.message||String(lastError||'unknown loader error')));
  })();
  try{return await FF_LOADING}finally{FF_LOADING=null}
 }
@@ -1154,7 +1129,8 @@ $('#cv-zip').onchange=async e=>{
  const f=e.target.files[0];e.target.value='';if(!f)return;
  const say=t=>{$('#cv-st').textContent=t};
  if(!/\.zip$/i.test(f.name)){say('Please choose a .zip pack.');return}
- try{await convertPack(f,say)}catch(x){say('Conversion failed: '+(x?.message||String(x)||'Unknown error')+'. If it keeps failing, try the latest Chrome or Safari, or convert the video on a computer with HandBrake/ffmpeg.')}
+ try{await convertPack(f,say)}
+ catch(x){console.error('Voicer Dub conversion failed:',x);say('Conversion failed: '+(x?.message||String(x)||'Unknown error')+'. Make sure all four files in the ffmpeg folder are uploaded, then try the latest Chrome or Edge.')}
 };
 
 /* ---------- boot ---------- */
