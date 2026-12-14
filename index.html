@@ -802,7 +802,7 @@ async function getFF(say){
  if(FF_LOADING)return FF_LOADING;
  FF_LOADING=(async()=>{
   say('Loading the converter engine. Keep this page open; the first download is about 30 MB…');
-  const versions={util:'0.12.1',ffmpeg:'0.12.10',core:'0.12.6'};
+  const versions={util:'0.12.1',ffmpeg:'0.12.10',core:'0.12.10'};
   const mirrors=['https://cdn.jsdelivr.net/npm/','https://unpkg.com/'];
   const loadScript=async(pkg,version,path)=>{
    let lastError;
@@ -851,7 +851,7 @@ async function getFF(say){
     try{ff?.terminate()}catch(e){}
    }
   }
-  throw new Error('The FFmpeg engine could not be imported from either CDN. Check your connection, disable content blockers for this page, and try again. Technical detail: '+(lastError?.message||String(lastError||'unknown loader error')));
+  throw new Error('The matching FFmpeg 0.12.10 engine could not be imported from either CDN. Check your connection, disable content blockers for this page, and try again. Technical detail: '+(lastError?.message||String(lastError||'unknown loader error')));
  })();
  try{return await FF_LOADING}finally{FF_LOADING=null}
 }
