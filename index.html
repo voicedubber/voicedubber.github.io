@@ -227,7 +227,7 @@ label.f{display:block;color:var(--m);font-size:13px;margin:12px 0 5px}
   <div class="row" style="margin-top:12px">
    <button class="btn" id="m-in">Mark in</button><button class="btn" id="m-out">Mark out</button><button class="btn" id="m-play">Play selection</button><span class="mono" id="m-info">Drag on the waveform to select a line.</span>
   </div>
-  <div class="row" style="margin-top:12px"><label class="btn">Add instrumental<input id="ws-inst" type="file" accept="audio/*" hidden></label><label class="btn">Add vocals<input id="ws-voc" type="file" accept="audio/*" hidden></label><button class="btn" id="ws-split">Split vocals / backing</button><span class="mono" id="ws-stems"></span></div>
+  <div class="row" style="margin-top:12px"><label class="btn">Replace instrumental<input id="ws-inst" type="file" accept="audio/*" hidden></label><label class="btn">Add vocals<input id="ws-voc" type="file" accept="audio/*" hidden></label><button class="btn" id="ws-split">Split vocals / backing</button><span class="mono" id="ws-stems"></span></div>
   <div class="grid2" style="margin-top:8px;max-width:none">
    <div><label class="f">Character</label><input type="text" id="f-char" list="chars" placeholder="e.g. Dan" autocomplete="off"><datalist id="chars"></datalist></div>
    <div><label class="f">Caption</label><input type="text" id="f-cap" placeholder="What they say" autocomplete="off"></div>
@@ -486,6 +486,11 @@ async function loadVideo(file){
  const url=URL.createObjectURL(file);let aud=null;
  try{aud=await ac().decodeAudioData(await file.arrayBuffer())}catch(e){toast('Couldn’t read this video’s audio, so waveforms are unavailable.')}
  P={title:file.name.replace(/\.[^.]+$/,''),file:file.name,src:file,mode:'video',video:url,music:null,aud,chars:[],clips:[]};
+ if(aud&&aud.numberOfChannels>=2){
+  const s=splitBuffers(aud);
+  P.voc=s.voc;P.vocName='Vocals from video (for timing)';
+  P.inst=s.inst;P.instName='Auto backing (vocals removed)';
+ }
  clearRec();ME.chars=new Set();SEL=null;
 }
 function clearRec(){for(const k in REC)delete REC[k]}
@@ -493,6 +498,25 @@ function slice(buf,at,dur){
  if(!buf)return null;const sr=buf.sampleRate,a=Math.floor(at*sr),n=Math.max(1,Math.floor(dur*sr));
  const o=ac().createBuffer(1,n,sr),d=o.getChannelData(0),s=buf.getChannelData(0);
  for(let i=0;i<n&&a+i<s.length;i++)d[i]=s[a+i];return o;
+}
+// Centre-channel split: vocals sit in the middle, so subtracting the middle
+// from the stereo pair leaves the backing track. Used automatically so you
+// hear only music while recording and only music + your dubs in the final cut.
+function splitBuffers(src,k=.92){
+ const sr=src.sampleRate,n=src.length,ch=src.numberOfChannels||1;
+ const voc=ac().createBuffer(1,n,sr),vd=voc.getChannelData(0);
+ const inst=ac().createBuffer(ch,n,sr),ins=[];
+ for(let c=0;c<ch;c++)ins.push(inst.getChannelData(c));
+ if(ch<2){
+  vd.set(src.getChannelData(0));for(let c=0;c<ch;c++)ins[c].set(src.getChannelData(c));
+  return{voc,inst:null};
+ }
+ const L=src.getChannelData(0),R=src.getChannelData(1);
+ for(let i=0;i<n;i++){
+  const mid=(L[i]+R[i])*.5;vd[i]=mid;
+  for(let c=0;c<ch;c++)ins[c][i]=src.getChannelData(c)[i]-mid*k;
+ }
+ return{voc,inst};
 }
 const meta=()=>({title:P.title,file:P.file||P.title,mode:P.mode,fp:P.fp||'',lib:P.lib||'',chars:P.chars,clips:P.clips.map(c=>({id:c.id,char:c.char,caption:c.caption,at:c.at,dur:c.dur}))});
 function applyMeta(m){
@@ -1019,7 +1043,7 @@ wv().addEventListener('seeked',()=>{if(!wv().paused)playStems()});
 function stemUI(){
  if(!P)return;const bits=[];
  if(P.inst)bits.push('Instrumental: '+P.instName);if(P.voc)bits.push('Vocals: '+P.vocName);
- $('#ws-stems').textContent=bits.length?bits.join(' \u00b7 '):'Optional. With both added, you hear the vocals while cutting and only the instrumental while recording.';
+ $('#ws-stems').textContent=bits.length?bits.join(' \u00b7 '):'Backing is made automatically from stereo audio. Optional: replace it with your own instrumental.';
  wv().muted=!!(P.voc||P.inst);
 }
 async function addStem(kind,f){
@@ -1036,17 +1060,10 @@ function splitStems(){
  const src=P.aud||P.voc;
  if(!src)return toast('No audio found in this video.');
  if(src.numberOfChannels<2)return toast('This audio is mono. Vocal splitting needs a stereo track.');
- const sr=src.sampleRate,n=src.length,L=src.getChannelData(0),R=src.getChannelData(1),k=.92;
- const voc=ac().createBuffer(1,n,sr),vd=voc.getChannelData(0);
- const inst=ac().createBuffer(2,n,sr),il=inst.getChannelData(0),ir=inst.getChannelData(1);
- for(let i=0;i<n;i++){
-  const mid=(L[i]+R[i])*.5;
-  vd[i]=mid;
-  il[i]=L[i]-mid*k;ir[i]=R[i]-mid*k;
- }
- P.voc=voc;P.vocName='Isolated vocals';
- P.inst=inst;P.instName='Backing (vocals reduced)';
- P.clips.forEach(c=>c.ref=slice(voc,c.at[0],c.dur));
+ const s=splitBuffers(src);
+ P.voc=s.voc;P.vocName='Isolated vocals';
+ P.inst=s.inst;P.instName='Backing (vocals removed)';
+ P.clips.forEach(c=>c.ref=slice(P.voc,c.at[0],c.dur));
  stemUI();drawWS();
  toast('Split done. Vocals are used while cutting; backing plays during recording and export.');
 }
