@@ -199,7 +199,7 @@ label.f{display:block;color:var(--m);font-size:13px;margin:12px 0 5px}
 
 <section id="mp" hidden>
  <h1>Multiplayer</h1>
- <p class="lead">Make a room, share the code, and each person takes their own characters. Everyone loads the same pack or video.</p>
+ <p class="lead">Make a room, share the code, and each person takes their own characters. Everyone loads the same pack or video. Rooms are peer-to-peer, so the person who creates the room must keep their tab open while others join.</p>
  <div id="mp-home" class="grid2">
   <div class="card"><h2>Create a room</h2><p class="mono">Pick one of your packs. Everyone who joins needs the same pack in their Packs tab.</p><select id="mp-pack"></select><p id="mp-cp" class="mono"></p><label class="f">Download link for the pack (optional)</label><input type="text" id="mp-link" placeholder="https://… Drive, Mega, Dropbox" autocomplete="off"><div style="height:12px"></div><button class="btn pri" id="mp-create">Create code</button></div>
   <div class="card"><h2>Join a room</h2><label class="f">Room code</label><input type="text" id="mp-code" maxlength="5" placeholder="ABCDE" autocomplete="off"><div style="height:12px"></div><button class="btn pri" id="mp-join">Join</button></div>
@@ -213,7 +213,7 @@ label.f{display:block;color:var(--m);font-size:13px;margin:12px 0 5px}
   <label class="f">Players</label><div class="plist" id="mp-players"></div>
   <div class="row" style="margin-top:18px"><button class="btn pri" id="mp-go">Start dubbing</button><button class="btn pri" id="mp-watch">Watch dub</button></div><p class="mono" id="mp-hint"></p>
  </div>
- <p id="mp-off" class="mono" hidden>Rooms couldn’t connect to the database.</p>
+ <p id="mp-off" class="mono" hidden>Rooms couldn’t connect. Check your internet connection and refresh the page.</p>
 </section>
 
 <section id="ws" hidden>
@@ -271,6 +271,7 @@ label.f{display:block;color:var(--m);font-size:13px;margin:12px 0 5px}
 <div id="toast" role="status"></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <script>
 (()=>{
 'use strict';
@@ -281,6 +282,7 @@ let AC=null;const ac=()=>AC||(AC=new(window.AudioContext||window.webkitAudioCont
 const fmt=t=>{t=Math.max(0,t);return Math.floor(t/60)+':'+(t%60).toFixed(1).padStart(4,'0')};
 function setCap(box,c){const k=c?c.char+'|'+c.caption:'';if(box._k===k&&(!c||box.firstChild))return;box._k=k;box.replaceChildren();if(c)box.append(el('small',{},c.char),c.caption)}
 let tt;const toast=m=>{const t=$('#toast');t.textContent=m;t.classList.add('show');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('show'),4800)};
+const fail=(m)=>{console.error('[Voicer Dub]',m);const t=$('#toast');t.textContent=m;t.classList.add('show');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('show'),12000)};
 const decode=async ab=>{try{return await ac().decodeAudioData(ab)}catch(e){return null}};
 
 /* ---------- state ---------- */
@@ -289,19 +291,133 @@ try{ME.name=localStorage.getItem('vd-name')||''}catch(e){}
 let P=null;            // {title,mode:'pack'|'video',video,music,aud,chars,clips}
 const REC={};          // clipId -> {buf,by,v}
 let SESSION=false,QI=0,RUN=null,ROOM=null,DB=null,MIC=null,SEL=null;
-const FIREBASE={apiKey:"AIzaSyDQf8M0pO-PIy65g3tBK_jesh3m5-V76Mw",authDomain:"voicer-dub.firebaseapp.com",projectId:"voicer-dub",storageBucket:"voicer-dub.firebasestorage.app",messagingSenderId:"397256760159",appId:"1:397256760159:web:13d98d6ae3be51bf0834ea"};
-// Rooms use Claude's built-in storage on claude.ai, and Firebase Firestore everywhere else (GitHub Pages etc.).
-async function initFirebase(){
- const V='10.12.2',A=await import(`https://www.gstatic.com/firebasejs/${V}/firebase-app.js`),F=await import(`https://www.gstatic.com/firebasejs/${V}/firebase-firestore.js`);
- const fs=F.getFirestore(A.initializeApp(FIREBASE)),snap=s=>({exists:s.exists(),data:()=>s.data(),id:s.id});
- return{
-  doc:p=>({get:async()=>snap(await F.getDoc(F.doc(fs,p))),set:d=>F.setDoc(F.doc(fs,p),d)}),
-  collection:p=>({onSnapshot:(cb,err)=>F.onSnapshot(F.collection(fs,p),q=>cb({docs:q.docs.map(snap)}),err)})
- };
+// Rooms run over PeerJS when Claude's built-in storage is not available. The old
+// hardcoded Firebase project was disabled by its owner, so it could never create rooms.
+async function loadPeerJS(){
+ if(window.Peer)return;
+ for(const url of ['https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js','https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js']){
+  try{await new Promise((res,rej)=>{const s=document.createElement('script');s.src=url;s.async=true;s.onload=()=>res();s.onerror=()=>rej(new Error('Could not load '+url));document.head.append(s)});if(window.Peer)return}catch(e){}
+ }
+ throw new Error('Could not load the room connection library. Check your internet connection.');
+}
+class RoomDB{
+ constructor(){this.peer=null;this.code=null;this.isHost=false;this.conns=new Map();this.state={room:null,players:{},takes:{}};this.listeners={};this.chunks=new Map();this.seq=0}
+ snap=(v,id)=>({exists:!!v,data:()=>v,id});
+ waitFor(fn,ms=10000){
+  if(fn())return Promise.resolve();
+  return new Promise((res,rej)=>{const t=setTimeout(()=>{clearInterval(iv);rej(new Error('Room connection timed out.'))},ms);const iv=setInterval(()=>{if(fn()){clearInterval(iv);clearTimeout(t);res()}},80)});
+ }
+ async openPeer(id){
+  if(this.peer&&!this.peer.destroyed)return;
+  this.peer=new Peer(id||undefined,{debug:0});
+  await new Promise((res,rej)=>{
+   const to=setTimeout(()=>rej(new Error('Could not connect to the room server.')),12000);
+   this.peer.once('open',()=>{clearTimeout(to);res()});
+   this.peer.once('error',e=>{clearTimeout(to);rej(new Error('Room server error: '+(e.type||e.message||e)))});
+  });
+  this.peer.on('error',e=>fail('Room connection error: '+(e.type||e.message||e)));
+ }
+ resetRoom(){try{this.peer&&this.peer.destroy()}catch(e){}this.peer=null;this.conns.clear();this.chunks.clear();this.state={room:null,players:{},takes:{}};this.code=null;this.isHost=false}
+ async createRoom(code,doc){
+  this.isHost=true;this.code=code;
+  this.state={room:doc,players:{},takes:{}};
+  await this.openPeer(code);
+  this.peer.on('connection',c=>this.onConn(c));
+ }
+ async joinRoom(code){
+  if(this.isHost&&this.code===code)return;
+  this.isHost=false;this.code=code;
+  await this.openPeer();
+  const c=this.peer.connect(code,{reliable:true});
+  this.onConn(c);
+  this.conns.set(code,c);
+  await this.waitFor(()=>c.open,10000).catch(()=>{throw new Error('The host is offline or the code is wrong.')});
+  await this.waitFor(()=>this.state.room,10000);
+ }
+ doc(p){
+  const a=p.split('/'),coll=a[2],id=a[3];
+  return{
+   get:async()=>{
+    await this.waitFor(()=>this.state.room,10000).catch(()=>{});
+    if(a.length===2)return this.snap(this.state.room,a[1]);
+    if(!this.state[coll])return this.snap(null,id);
+    return this.snap(this.state[coll][id],id);
+   },
+   set:async d=>{
+    if(a.length===2)this.state.room={...d};
+    else(this.state[coll]||(this.state[coll]={}))[id]={...d};
+    this.emitAll();
+    if(a.length===2)this.broadcast({type:'patch',room:this.state.room});
+    else this.broadcast({type:'patch',[coll]:{[id]:this.state[coll][id]}});
+   }
+  }
+ }
+ collection(p){
+  const coll=p.split('/')[2];
+  return{onSnapshot:(cb,err)=>{
+   (this.listeners[p]||(this.listeners[p]=new Set())).add(cb);
+   this.emit(coll);
+   return()=>{this.listeners[p]&&this.listeners[p].delete(cb)};
+  }}
+ }
+ emitAll(){for(const k of ['players','takes'])this.emit(k)}
+ emit(coll){
+  const path=`rooms/${this.code}/${coll}`;
+  const docs=Object.entries(this.state[coll]||{}).map(([id,v])=>this.snap(v,id));
+  for(const cb of this.listeners[path]||[])try{cb({docs})}catch(e){console.error(e)}
+ }
+ send(c,o){
+  const s=JSON.stringify(o),k=String(++this.seq),CH=12000,n=Math.max(1,Math.ceil(s.length/CH));
+  for(let i=0;i<n;i++)c.send({__c:k,i,n,d:s.slice(i*CH,(i+1)*CH)});
+ }
+ broadcast(o){for(const c of this.conns.values())if(c.open)this.send(c,o)}
+ onConn(c){
+  this.conns.set(c.peer,c);
+  c.on('data',d=>this.onData(c,d));
+  c.on('close',()=>{this.conns.delete(c.peer);toast('Someone left the room.')});
+  c.on('open',()=>{if(this.isHost)this.send(c,{type:'snapshot',state:this.state})});
+  if(c.open&&this.isHost)this.send(c,{type:'snapshot',state:this.state});
+ }
+ onData(c,d){
+  if(!d)return;
+  if(d.__c){
+   const k=d.__c;let a=this.chunks.get(k);
+   if(!a){a={n:d.n,parts:[]};this.chunks.set(k,a)}
+   a.parts[d.i]=d.d;
+   if(a.parts.filter(x=>x!==undefined).length>=a.n){this.chunks.delete(k);try{this.handle(c,JSON.parse(a.parts.join('')))}catch(e){console.error('Room message error',e)}}
+   return;
+  }
+  this.handle(c,d);
+ }
+ handle(c,o){
+  if(!o||!o.type)return;
+  if(o.type==='snapshot'){
+   if(this.isHost)return;
+   this.state=o.state||{room:null,players:{},takes:{}};
+   this.emitAll();return;
+  }
+  if(o.type==='patch'){
+   if(o.room){if(this.isHost)return;this.state.room=o.room}
+   for(const k of ['players','takes']){
+    if(!o[k])continue;
+    for(const[id,v]of Object.entries(o[k])){
+     const cur=this.state[k][id];
+     if(k==='takes'&&cur&&(cur.v||0)>(v.v||0))continue;
+     this.state[k][id]=v;
+    }
+   }
+   this.emitAll();
+   if(this.isHost)this.broadcast(o);
+  }
+ }
+}
+async function initRooms(){
+ await loadPeerJS();
+ return new RoomDB();
 }
 (async()=>{
  try{DB=window.claude?await window.claude.use('db'):null}catch(e){DB=null}
- if(!DB){try{DB=await initFirebase()}catch(e){DB=null}}
+ if(!DB){try{DB=await initRooms()}catch(e){DB=null;console.error('Voicer Dub room setup failed:',e)}}
  renderMP();
 })();
 
@@ -611,7 +727,11 @@ function renderMP(){
 }
 const pushMe=()=>DB.doc(`rooms/${ROOM.code}/players/${sid(ME.name)}`).set({name:ME.name,chars:[...ME.chars],ready:!!ME.ready,t:Date.now()});
 async function enter(code){
- const s=await DB.doc('rooms/'+code).get();
+ try{if(DB.joinRoom)await DB.joinRoom(code)}
+ catch(e){console.error('Voicer Dub room join failed:',e);return fail('Couldn’t join room '+code+': '+(e.message||String(e)))}
+ let s;
+ try{s=await DB.doc('rooms/'+code).get()}
+ catch(e){console.error('Voicer Dub room read failed:',e);return fail('Couldn’t read room '+code+': '+(e.message||String(e)))}
  if(!s.exists)return toast('No room with that code.');
  const d=s.data(),m=d.project;
  if(!(P&&P.fp&&P.fp===m.fp)){
@@ -642,16 +762,29 @@ async function shareTake(c,blob,v){
 }
 $('#mp-create').onclick=async()=>{
  if(!ME.name)return toast('Choose a username first (top-right).');
- if(!DB)return toast('Rooms could not connect to the database. Refresh the page and try again.');
+ if(!DB)return fail('Rooms could not connect. Check your internet connection and reload the page.');
  if(!$('#mp-pack').value)return toast('Add a pack in the Packs tab first.');
  toast('Loading pack…');
- try{await loadPackFromStore($('#mp-pack').value)}catch(e){console.error('Voicer Dub pack load failed:',e);return toast('Couldn\u2019t open that pack: '+(e.message||String(e)));}
- const A='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';let code='';for(let i=0;i<5;i++)code+=A[Math.floor(Math.random()*A.length)];
- const lk=$('#mp-link').value.trim(),auto='';if(lk&&!/^https:\/\//i.test(lk))return toast('The download link must start with https://');
- try{toast('Creating room…');await DB.doc('rooms/'+code).set({host:ME.name,created:Date.now(),project:meta(),packUrl:lk||auto});toast('Room created. Opening room…');await enter(code)}catch(e){console.error('Voicer Dub room creation failed:',e);toast('Room error: '+(e.code||e.message||String(e)));}
+ try{await loadPackFromStore($('#mp-pack').value)}catch(e){return fail('Couldn’t open that pack: '+(e.message||String(e)))}
+ const A='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+ const lk=$('#mp-link').value.trim();if(lk&&!/^https:\/\//i.test(lk))return toast('The download link must start with https://');
+ const roomDoc={host:ME.name,created:Date.now(),project:meta(),packUrl:lk||''};
+ let code='',lastErr;
+ for(let attempt=0;attempt<5;attempt++){
+  code='';for(let i=0;i<5;i++)code+=A[Math.floor(Math.random()*A.length)];
+  try{if(DB.createRoom)await DB.createRoom(code,roomDoc);break}
+  catch(e){lastErr=e;console.error('Voicer Dub room code attempt failed:',e);if(DB.resetRoom)DB.resetRoom();if(attempt<4)continue}
+ }
+ if(lastErr&&!DB.peer)return fail('Couldn’t create a room: '+(lastErr.message||String(lastErr)));
+ try{
+  toast('Creating room…');
+  await DB.doc('rooms/'+code).set(roomDoc);
+  toast('Room created. Opening room…');
+  await enter(code);
+ }catch(e){console.error('Voicer Dub room creation failed:',e);fail('Couldn’t create the room: '+(e.message||String(e)))}
 };
-$('#mp-join').onclick=()=>{const c=$('#mp-code').value.trim().toUpperCase();if(c.length<5)return toast('Codes have 5 characters.');enter(c).catch(e=>{console.error('Voicer Dub room join failed:',e);toast('Room error: '+(e.code||e.message||String(e)));})};
-$('#mp-leave').onclick=()=>{ROOM.unsub.forEach(u=>{try{u()}catch(e){}});ROOM=null;SESSION=false;renderMP()};
+$('#mp-join').onclick=()=>{const c=$('#mp-code').value.trim().toUpperCase();if(c.length<5)return toast('Codes have 5 characters.');enter(c).catch(e=>{console.error('Voicer Dub room join failed:',e);fail('Room error: '+(e.message||String(e)))})};
+$('#mp-leave').onclick=()=>{if(DB.resetRoom)DB.resetRoom();ROOM&&ROOM.unsub.forEach(u=>{try{u()}catch(e){}});ROOM=null;SESSION=false;renderMP()};
 $('#mp-file').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
  try{if(/\.zip$/i.test(f.name))await loadPack(f);else await loadVideo(f);applyMeta(ROOM.meta)}catch(x){toast('Couldn’t open that file.')}renderMP()};
 $('#mp-go').onclick=async()=>{ME.ready=false;await pushMe();SESSION=true;QI=0;show('sp','mp')};
