@@ -263,6 +263,8 @@ label.f{display:block;color:var(--m);font-size:13px;margin:12px 0 5px}
   <select id="set-mic"><option value="">Default microphone</option></select>
   <label class="f">Headphones / speakers</label>
   <select id="set-out"><option value="">Default speakers</option></select>
+  <label class="f">Microphone volume <span class="mono" id="set-volval">100%</span></label>
+  <input type="range" id="set-vol" min="0" max="200" value="100">
   <p class="mono" id="set-support" style="margin:12px 0 0"></p>
   <div class="row" style="margin-top:16px">
    <button class="btn" id="set-perm">Allow microphone</button>
@@ -311,9 +313,12 @@ const decode=async ab=>{try{return await ac().decodeAudioData(ab)}catch(e){retur
 /* ---------- state ---------- */
 const ME={name:'',chars:new Set(),ready:false};
 try{ME.name=localStorage.getItem('vd-name')||''}catch(e){}
-const SET={mic:'',out:''};
-try{SET.mic=localStorage.getItem('vd-mic')||'';SET.out=localStorage.getItem('vd-out')||''}catch(e){}
-const saveSet=()=>{try{localStorage.setItem('vd-mic',SET.mic);localStorage.setItem('vd-out',SET.out)}catch(e){}};
+const SET={mic:'',out:'',micvol:100};
+try{
+ SET.mic=localStorage.getItem('vd-mic')||'';SET.out=localStorage.getItem('vd-out')||'';
+ const sv=localStorage.getItem('vd-micvol');if(sv!=null)SET.micvol=Math.max(0,Math.min(200,Number(sv)||0));
+}catch(e){}
+const saveSet=()=>{try{localStorage.setItem('vd-mic',SET.mic);localStorage.setItem('vd-out',SET.out);localStorage.setItem('vd-micvol',String(SET.micvol))}catch(e){}};
 let P=null;            // {title,mode:'pack'|'video',video,music,aud,chars,clips}
 const REC={};          // clipId -> {buf,by,v}
 let SESSION=false,QI=0,RUN=null,ROOM=null,DB=null,MIC=null,SEL=null;
@@ -628,15 +633,29 @@ $('#b-play').onclick=()=>RUN?stopRun():runClip(queue()[QI],'ref');
 $('#b-prec').onclick=()=>runClip(queue()[QI],'rec');
 $('#b-rec').onclick=()=>RUN&&RUN.mode==='record'?stopRun():runClip(queue()[QI],'record');
 
+const micGain=()=>Math.max(0,Math.min(200,SET.micvol))/100;
+function withGain(raw){
+ const a=ac(),src=a.createMediaStreamSource(raw),g=a.createGain(),dest=a.createMediaStreamDestination();
+ g.gain.value=micGain();src.connect(g);g.connect(dest);
+ const s=dest.stream;s._raw=raw;s._src=src;s._gain=g;s._dev=SET.mic;s._vol=SET.micvol;
+ return s;
+}
+function stopGainStream(s){
+ if(!s)return;
+ try{s._raw&&s._raw.getTracks().forEach(t=>t.stop())}catch(e){}
+ try{s.getTracks().forEach(t=>t.stop())}catch(e){}
+ try{s._src&&s._src.disconnect()}catch(e){}
+ try{s._gain&&s._gain.disconnect()}catch(e){}
+}
 async function getMic(){
- if(MIC&&MIC.active&&MIC._dev===SET.mic)return MIC;
- if(MIC){try{MIC.getTracks().forEach(t=>t.stop())}catch(e){}MIC=null}
+ if(MIC&&MIC.active&&MIC._dev===SET.mic&&MIC._vol===SET.micvol)return MIC;
+ stopGainStream(MIC);MIC=null;
  const want=()=>SET.mic?{deviceId:{exact:SET.mic},echoCancellation:true,noiseSuppression:true}:{echoCancellation:true,noiseSuppression:true};
- try{MIC=await navigator.mediaDevices.getUserMedia({audio:want()});MIC._dev=SET.mic;return MIC}
+ try{MIC=withGain(await navigator.mediaDevices.getUserMedia({audio:want()}));return MIC}
  catch(e){
   if(SET.mic&&/overconstrained|notfound|not found|devicenotfound/i.test(String(e.name||e.message||e))){
    SET.mic='';saveSet();refreshDevices();toast('That microphone is no longer available. Using the default one.');
-   try{MIC=await navigator.mediaDevices.getUserMedia({audio:want()});MIC._dev='';return MIC}catch(e2){}
+   try{MIC=withGain(await navigator.mediaDevices.getUserMedia({audio:want()}));return MIC}catch(e2){}
   }
   toast('Microphone is blocked. Allow mic access in Settings and try again.');return null;
  }
@@ -646,7 +665,7 @@ async function getMic(){
 const canEnumerate=()=>!!(navigator.mediaDevices&&navigator.mediaDevices.enumerateDevices);
 const canSink=()=>{try{return typeof document.createElement('video').setSinkId==='function'}catch(e){return false}};
 const canCtxSink=()=>{try{const C=window.AudioContext||window.webkitAudioContext;return !!(C&&typeof C.prototype.setSinkId==='function')}catch(e){return false}};
-function stopMic(){if(MIC){try{MIC.getTracks().forEach(t=>t.stop())}catch(e){}MIC=null}}
+function stopMic(){stopGainStream(MIC);MIC=null}
 function populateDevices(sel,devices,defaultLabel,saved,labeled){
  sel.replaceChildren(el('option',{value:''},defaultLabel));
  devices.forEach((d,i)=>sel.append(el('option',{value:d.deviceId},d.label||`Device ${i+1}`)));
@@ -663,6 +682,7 @@ function applySink(){
 }
 async function refreshDevices(){
  const micSel=$('#set-mic'),outSel=$('#set-out'),note=$('#set-note'),sup=$('#set-support');
+ $('#set-vol').value=SET.micvol;$('#set-volval').textContent=SET.micvol+'%';
  sup.textContent=(canSink()?'Video sound can be routed to your chosen headphones.':'This browser can’t route video sound to a chosen output — video uses the system default.')+(canCtxSink()?'':' Recorded takes also use the system default.');
  if(!canEnumerate()){note.textContent='Device selection needs a supported browser on https:// or localhost. You can still record with the default microphone.';return}
  let ds;try{ds=await navigator.mediaDevices.enumerateDevices()}catch(e){note.textContent='Couldn’t read the device list. Allow microphone access and try again.';return}
@@ -677,7 +697,7 @@ async function refreshDevices(){
 async function testMic(){
  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)return toast('Microphone testing isn’t available in this browser.');
  let s;
- try{s=await navigator.mediaDevices.getUserMedia({audio:SET.mic?{deviceId:{exact:SET.mic}}:true})}catch(e){return toast('Couldn’t open the microphone. Allow access and try again.')}
+ try{s=withGain(await navigator.mediaDevices.getUserMedia({audio:SET.mic?{deviceId:{exact:SET.mic}}:true}))}catch(e){return toast('Couldn’t open the microphone. Allow access and try again.')}
  toast('Speak now — watching the level for 2 seconds.');
  try{
   const a=ac(),src=a.createMediaStreamSource(s),an=a.createAnalyser();an.fftSize=512;src.connect(an);
@@ -696,7 +716,7 @@ async function testMic(){
   });
   src.disconnect();
  }catch(e){toast('Mic test couldn’t run.')}
- s.getTracks().forEach(t=>t.stop());$('#set-micstat').textContent='Microphone level';
+ stopGainStream(s);$('#set-micstat').textContent='Microphone level';
 }
 async function testOut(){
  try{
@@ -709,6 +729,11 @@ async function testOut(){
 }
 $('#set-mic').onchange=e=>{SET.mic=e.target.value;saveSet();stopMic();toast(SET.mic?'Microphone saved. It will be used on your next recording.':'Using the default microphone.')};
 $('#set-out').onchange=e=>{SET.out=e.target.value;saveSet();applySink();toast(SET.out?'Headphones saved.':'Using the default speakers.')};
+$('#set-vol').oninput=e=>{
+ SET.micvol=Number(e.target.value);saveSet();
+ $('#set-volval').textContent=SET.micvol+'%';
+ if(MIC&&MIC._gain)MIC._gain.gain.value=micGain();
+};
 $('#set-perm').onclick=async()=>{
  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)return toast('Microphone access isn’t available here. Open the page over https:// or localhost.');
  try{const s=await navigator.mediaDevices.getUserMedia({audio:SET.mic?{deviceId:{exact:SET.mic}}:true});s.getTracks().forEach(t=>t.stop());await refreshDevices();toast('Microphone allowed. Device names are now visible.')}
