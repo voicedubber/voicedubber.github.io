@@ -182,7 +182,7 @@ label.f{display:block;color:var(--m);font-size:13px;margin:12px 0 5px}
    <div>
     <div class="vwrap"><video id="vid" muted playsinline></video><div class="cap" id="cap"></div></div>
     <div class="who"><img id="sp-img" alt="" hidden><div><span class="tag" id="sp-char"></span><p id="sp-caption"></p></div></div>
-    <div class="wv"><canvas id="w1"></canvas><i class="ph" id="ph1"></i><span class="lb">Original, with 2s of space either side</span></div>
+    <div class="wv"><canvas id="w1"></canvas><i class="ph" id="ph1"></i><span class="lb">Original line</span></div>
     <div class="wv"><canvas id="w2"></canvas><i class="ph" id="ph2"></i><span class="lb" id="w2l">Your take</span></div>
    </div>
    <aside class="ctl">
@@ -303,7 +303,7 @@ label.f{display:block;color:var(--m);font-size:13px;margin:12px 0 5px}
 'use strict';
 const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
 const el=(t,a={},...k)=>{const e=document.createElement(t);for(const[x,y]of Object.entries(a)){if(x==='class')e.className=y;else if(x.startsWith('on'))e[x]=y;else if(y!==false&&y!=null)e.setAttribute(x,y)}e.append(...k);return e};
-const PAD=2;
+const PAD=0;
 let AC=null;const ac=()=>AC||(AC=new(window.AudioContext||window.webkitAudioContext)());
 const fmt=t=>{t=Math.max(0,t);return Math.floor(t/60)+':'+(t%60).toFixed(1).padStart(4,'0')};
 function setCap(box,c){const k=c?c.char+'|'+c.caption:'';if(box._k===k&&(!c||box.firstChild))return;box._k=k;box.replaceChildren();if(c)box.append(el('small',{},c.char),c.caption)}
@@ -638,7 +638,7 @@ function score(c,buf){
  if(!c||!c.ref)return{};
  const hop=.02,n=Math.max(5,Math.floor(c.dur/hop)),R=env(c.ref,0,n,hop),L=Math.round(.6/hop),base=Math.round(PAD/hop),S=env(buf,0,n+base*2+L*2,hop);
  let best=-1,bl=0;
- for(let l=-L;l<=L;l++){if(base+l<0)continue;const seg=S.subarray(base+l,base+l+n);if(seg.length<n)continue;const cc=corr(R,seg);if(cc>best){best=cc;bl=l}}
+ for(let l=-L;l<=L;l++){const st=base+l;if(st<0||st+n>S.length)continue;const seg=S.subarray(st,st+n);const cc=corr(R,seg);if(cc>best){best=cc;bl=l}}
  const off=Math.round(bl*hop*1000);
  const tacc=Math.round(Math.min(1,Math.max(0,(best-.05)/.65))*100*Math.max(0,1-Math.abs(off)/400));
  const rv=rms(c.ref,0,c.dur),lv=rms(buf,PAD,c.dur),db=Math.round(20*Math.log10((lv+1e-7)/(rv+1e-7)));
@@ -840,7 +840,7 @@ function drawWS(){
  for(const c of P.clips)shade(cv,c.at[0]/d,(c.at[0]+c.dur)/d,'#ffffff30');
  if(SEL){const a=Math.min(SEL.a,SEL.b),b=Math.max(SEL.a,SEL.b);
   shade(cv,Math.max(0,a-PAD)/d,a/d,'#ffffff14');shade(cv,b/d,Math.min(d,b+PAD)/d,'#ffffff14');shade(cv,a/d,b/d,'#ffffff55');
-  $('#m-info').textContent=`${fmt(a)} to ${fmt(b)} (${(b-a).toFixed(1)}s), plus ${PAD}s of space each side`}
+  $('#m-info').textContent=`${fmt(a)} to ${fmt(b)} (${(b-a).toFixed(1)}s)`}
 }
 function wsPos(e){const r=$('#wwv').getBoundingClientRect();return Math.min(1,Math.max(0,(e.clientX-r.left)/r.width))*((P.voc||P.aud)?(P.voc||P.aud).duration:wv().duration||0)}
 let drag=null;
