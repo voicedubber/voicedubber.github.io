@@ -1,0 +1,614 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Voicer Dub</title>
+<meta name="claude:search" content="Voicer Dub is a dubbing studio in the browser, in the spirit of Choicer Voicer. Cut a video into character lines in the Workshop, record your voice over each clip alone or in a room with friends, then watch the final cut and download it. It opens exported dub packs (zip). Black, minimal look.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,700&display=swap" rel="stylesheet">
+<style>
+:root{--p:#0f0f0f;--p2:#171717;--b:#272727;--t:#f4f4f4;--m:#8d8d8d;--rec:#ff4538;color-scheme:dark;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+*,*::before,*::after{box-sizing:inherit}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+html,body{height:100%;margin:0;background:#000;color:var(--t);font:15px/1.45 "Bricolage Grotesque",system-ui,sans-serif}
+[hidden]{display:none!important}
+button,input,select{font:inherit;color:inherit}
+#app{display:grid;grid-template-columns:224px 1fr;height:100%}
+#nav{border-right:1px solid var(--b);padding:22px 14px;display:flex;flex-direction:column;gap:4px}
+.brand{display:flex;align-items:center;gap:10px;font-weight:700;font-size:19px;letter-spacing:-.01em;padding:0 8px 22px}
+.brand svg{width:26px;height:26px}
+#nav [data-v]{background:none;border:0;text-align:left;padding:11px 12px;border-radius:8px;color:var(--m);cursor:pointer;font-weight:600}
+#nav [data-v]:hover{color:var(--t)}
+#nav [data-v].on{background:#1a1a1a;color:#fff}
+#me{margin-top:auto;padding:10px 12px;border:1px solid var(--b);border-radius:8px;background:none;text-align:left;cursor:pointer;color:var(--m);font-size:13px}
+#me b{display:block;color:var(--t);font-size:15px}
+main{overflow:auto;padding:30px 34px 60px}
+h1{font-size:30px;letter-spacing:-.02em;margin:0 0 6px}
+h2{font-size:18px;margin:0}
+p.lead{color:var(--m);margin:0 0 24px;max-width:60ch}
+.btn{padding:10px 16px;border-radius:8px;border:1px solid var(--b);background:var(--p2);cursor:pointer;font-weight:600;white-space:nowrap}
+.btn:hover:not(:disabled){border-color:#555}
+.btn.pri{background:#fff;color:#000;border-color:#fff}
+.btn.rec{background:var(--rec);border-color:var(--rec);color:#fff}
+.btn.rec.live{animation:pulse 1s infinite}
+@keyframes pulse{50%{opacity:.6}}
+.btn:disabled{opacity:.35;cursor:default}
+:focus-visible{outline:2px solid #fff;outline-offset:2px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.card{background:var(--p);border:1px solid var(--b);border-radius:12px;padding:20px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px;max-width:860px}
+input[type=text],select{background:#000;border:1px solid var(--b);border-radius:8px;padding:10px 12px;width:100%}
+input[type=text]:focus{border-color:#777;outline:0}
+label.f{display:block;color:var(--m);font-size:13px;margin:12px 0 5px}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+.chip{border:1px solid var(--b);background:none;border-radius:999px;padding:7px 14px;cursor:pointer;font-weight:600;color:var(--m)}
+.chip.on{background:#fff;color:#000;border-color:#fff}
+.chip:disabled{opacity:.3;cursor:default;text-decoration:line-through}
+.chip small{opacity:.6;font-weight:400;margin-left:6px}
+.drop{border:1px dashed #3a3a3a;border-radius:12px;padding:56px 20px;text-align:center;cursor:pointer;color:var(--m)}
+.drop:hover{border-color:#777;color:var(--t)}
+.vwrap{position:relative;background:#000;border:1px solid var(--b);border-radius:10px;overflow:hidden}
+.vwrap video{display:block;width:100%;max-height:56vh;background:#000}
+.cap{position:absolute;left:6%;right:6%;bottom:7%;text-align:center;font-size:clamp(15px,2.2vw,26px);font-weight:700;text-shadow:0 2px 8px #000,0 0 3px #000;pointer-events:none}
+.cols{display:grid;grid-template-columns:1fr 250px;gap:20px;align-items:start}
+.ctl{display:flex;flex-direction:column;gap:10px}
+.ctl .btn{padding:13px 16px;text-align:left}
+.wv{position:relative;height:74px;background:var(--p);border:1px solid var(--b);border-radius:8px;margin-top:10px;overflow:hidden}
+.wv canvas{width:100%;height:100%;display:block}
+.wv .ph{position:absolute;top:0;bottom:0;width:2px;background:#fff;left:0;pointer-events:none}
+.wv .lb{position:absolute;left:8px;top:4px;font-size:11px;color:var(--m);pointer-events:none}
+.who{display:flex;gap:14px;align-items:center;margin:12px 0 0}
+.who img{width:72px;height:72px;object-fit:cover;border-radius:8px;border:1px solid var(--b)}
+.tag{display:inline-block;background:#fff;color:#000;border-radius:6px;padding:2px 9px;font-weight:700;font-size:13px}
+.who p{margin:6px 0 0;font-size:18px}
+.bar{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:16px;flex-wrap:wrap}
+.tally{border-top:1px solid var(--b);margin-top:8px;padding-top:12px}
+.tally div{display:grid;grid-template-columns:1fr auto;gap:2px 8px;padding:7px 0;border-bottom:1px solid #1c1c1c;font-size:14px}
+.tally small{color:var(--m);grid-column:1/3}
+.tally .you b::after{content:" (you)";color:var(--m);font-weight:400}
+.clips{margin-top:18px;border:1px solid var(--b);border-radius:10px}
+.clips .it{display:grid;grid-template-columns:120px 130px 1fr auto;gap:12px;padding:10px 14px;border-bottom:1px solid #1c1c1c;align-items:center}
+.clips .it:last-child{border:0}
+.clips .none{padding:22px;color:var(--m)}
+.mono{font-variant-numeric:tabular-nums;color:var(--m)}
+.code{font-size:44px;font-weight:700;letter-spacing:.14em}
+.plist .p{display:flex;justify-content:space-between;padding:9px 0;border-bottom:1px solid #1c1c1c}
+#login{position:fixed;inset:0;background:#000d;display:grid;place-items:center;z-index:9}
+#login .card{width:min(380px,90vw);background:#0b0b0b}
+#toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom,0px));transform:translate(-50%,20px);background:#fff;color:#000;padding:11px 18px;border-radius:8px;font-weight:600;opacity:0;pointer-events:none;transition:.2s;z-index:10;max-width:90vw}
+#toast.show{opacity:1;transform:translate(-50%,0)}
+@media(max-width:760px){
+ #app{grid-template-columns:1fr;grid-template-rows:1fr auto}
+ #nav{grid-row:2;flex-direction:row;border:0;border-top:1px solid var(--b);padding:8px;overflow-x:auto}
+ .brand,#me{display:none}
+ #nav [data-v]{flex:1;text-align:center}
+ main{padding:20px 16px 30px}
+ .cols,.grid2{grid-template-columns:1fr}
+ .clips .it{grid-template-columns:1fr auto}
+}
+@media(prefers-reduced-motion:reduce){.btn.rec.live{animation:none}}
+</style>
+</head>
+<body>
+<div id="app">
+<nav id="nav">
+ <div class="brand"><svg viewBox="0 0 26 26" fill="#fff"><rect x="2" y="9" width="3" height="8" rx="1.5"/><rect x="7.5" y="4" width="3" height="18" rx="1.5"/><rect x="13" y="7" width="3" height="12" rx="1.5"/><rect x="18.5" y="2" width="3" height="22" rx="1.5"/></svg>Voicer Dub</div>
+ <button data-v="sp">Singleplayer</button>
+ <button data-v="mp">Multiplayer</button>
+ <button data-v="ws">Workshop</button>
+ <button id="me"></button>
+</nav>
+<main>
+<section id="sp" hidden>
+ <div id="sp-setup">
+  <h1>Singleplayer</h1>
+  <p class="lead">Open a dub pack (.zip) or use the project from your Workshop, pick the characters you’re voicing, and record each line. Don’t have a pack? Search the song name you want plus “choicer voicer mod” and download its .zip.</p>
+  <div class="card" style="max-width:720px">
+   <div class="row"><label class="btn">Open pack (.zip)<input id="sp-zip" type="file" accept=".zip" hidden></label><button class="btn" id="sp-ws">Use Workshop project</button></div>
+   <p id="sp-proj" class="mono" style="margin:14px 0 0">No project loaded yet.</p>
+   <label class="f">Who are you playing?</label>
+   <div class="chips" id="sp-chars"></div>
+   <button class="btn pri" id="sp-start" disabled>Start dubbing</button>
+  </div>
+ </div>
+ <div id="sp-run" hidden>
+  <div class="bar"><div><h2 id="sp-title"></h2><span class="mono" id="sp-pos"></span></div>
+   <div class="row"><label class="btn">Swap video<input id="sp-swap" type="file" accept="video/*,.ogv" hidden></label><button class="btn" id="sp-back">Leave</button><button class="btn pri" id="sp-end">Finish and watch</button></div></div>
+  <div class="cols">
+   <div>
+    <div class="vwrap"><video id="vid" muted playsinline></video><div class="cap" id="cap"></div></div>
+    <div class="who"><img id="sp-img" alt="" hidden><div><span class="tag" id="sp-char"></span><p id="sp-caption"></p></div></div>
+    <div class="wv"><canvas id="w1"></canvas><i class="ph" id="ph1"></i><span class="lb">Original, with 2s of space either side</span></div>
+    <div class="wv"><canvas id="w2"></canvas><i class="ph" id="ph2"></i><span class="lb" id="w2l">Your take</span></div>
+   </div>
+   <aside class="ctl">
+    <button class="btn" id="b-play">Play Clip</button>
+    <button class="btn rec" id="b-rec">Record</button>
+    <button class="btn" id="b-prec">Play Recording</button>
+    <div id="acc" style="min-height:62px"></div>
+    <div class="row"><button class="btn" id="b-prev" style="flex:1;text-align:center">Back 1 Clip</button><button class="btn" id="b-next" style="flex:1;text-align:center">Forward 1 Clip</button></div>
+    <div class="tally" id="tally"></div>
+   </aside>
+  </div>
+ </div>
+</section>
+
+<section id="mp" hidden>
+ <h1>Multiplayer</h1>
+ <p class="lead">Make a room, share the code, and each person takes their own characters. Everyone loads the same pack or video.</p>
+ <div id="mp-home" class="grid2">
+  <div class="card"><h2>Create a room</h2><p class="mono">Uses the project currently loaded (Workshop or pack).</p><p id="mp-cp" class="mono"></p><label class="f">Download link for the pack (optional)</label><input type="text" id="mp-link" placeholder="https://… Drive, Mega, Dropbox" autocomplete="off"><div style="height:12px"></div><button class="btn pri" id="mp-create">Create code</button></div>
+  <div class="card"><h2>Join a room</h2><label class="f">Room code</label><input type="text" id="mp-code" maxlength="5" placeholder="ABCDE" autocomplete="off"><div style="height:12px"></div><button class="btn pri" id="mp-join">Join</button></div>
+ </div>
+ <div id="mp-room" class="card" style="max-width:720px" hidden>
+  <div class="row" style="justify-content:space-between"><div><span class="mono">Room code</span><div class="code" id="mp-c"></div></div><button class="btn" id="mp-leave">Leave room</button></div>
+  <div id="mp-load" class="card" style="margin:16px 0;background:#000" hidden><b id="ml-t"></b><p class="mono" id="ml-p"></p><div class="row"><a class="btn pri" id="ml-dl" target="_blank" rel="noopener" hidden>Download pack</a><label class="btn">Open the pack I downloaded<input id="mp-file" type="file" accept=".zip,video/*,.ogv" hidden></label></div></div>
+  <label class="f">Choose your role (pick as many as you like)</label><div class="chips" id="mp-chars"></div>
+  <label class="f">Who has each role</label><div class="plist" id="mp-roles"></div>
+  <label class="f">Players</label><div class="plist" id="mp-players"></div>
+  <div class="row" style="margin-top:18px"><button class="btn pri" id="mp-go">Start dubbing</button><button class="btn pri" id="mp-watch">Watch dub</button></div><p class="mono" id="mp-hint"></p>
+ </div>
+ <p id="mp-off" class="mono" hidden>Rooms couldn’t connect to the database.</p>
+</section>
+
+<section id="ws" hidden>
+ <h1>Workshop</h1>
+ <p class="lead">Drop in an MP4, drag across the waveform to select a line, then give it a character and a caption.</p>
+ <div id="ws-drop"><div class="drop" id="ws-dz">Drop an MP4 here, or click to choose one<input id="ws-file" type="file" accept="video/*" hidden></div></div>
+ <div id="ws-ed" hidden>
+  <div class="vwrap"><video id="wvid" controls playsinline></video><div class="cap" id="wcap"></div></div>
+  <div class="wv" style="height:96px;cursor:crosshair;touch-action:none" id="wwv"><canvas id="ww"></canvas><i class="ph" id="wph"></i></div>
+  <div class="row" style="margin-top:12px">
+   <button class="btn" id="m-in">Mark in</button><button class="btn" id="m-out">Mark out</button><button class="btn" id="m-play">Play selection</button><span class="mono" id="m-info">Drag on the waveform to select a line.</span>
+  </div>
+  <div class="grid2" style="margin-top:8px;max-width:none">
+   <div><label class="f">Character</label><input type="text" id="f-char" list="chars" placeholder="e.g. Dan" autocomplete="off"><datalist id="chars"></datalist></div>
+   <div><label class="f">Caption</label><input type="text" id="f-cap" placeholder="What they say" autocomplete="off"></div>
+  </div>
+  <div class="row" style="margin-top:14px"><button class="btn pri" id="f-add">Add clip</button><button class="btn" id="f-dub">Dub this project</button><button class="btn" id="f-exp">Export pack (.zip)</button><label class="btn">Change video<input id="ws-file2" type="file" accept="video/*" hidden></label></div>
+  <div class="clips" id="ws-list"></div>
+ </div>
+</section>
+
+<section id="wt" hidden>
+ <h1>Final cut</h1>
+ <p class="lead" id="wt-lead">Everyone’s takes over the video, with the music turned down.</p>
+ <div style="max-width:880px">
+  <div class="vwrap"><video id="fvid" playsinline></video><div class="cap" id="fcap"></div></div>
+  <div class="row" style="margin-top:14px"><button class="btn pri" id="wt-play">Watch</button><button class="btn" id="wt-dl">Download MP4</button>
+   <label class="mono"><input type="checkbox" id="wt-fill" checked> Use original lines for clips nobody recorded</label></div>
+  <p class="mono" id="wt-st"></p>
+  <canvas id="xc" hidden></canvas>
+ </div>
+</section>
+</main>
+</div>
+
+<div id="login"><div class="card"><h2>Pick a username</h2><p class="mono">Other people in your room will see this.</p><input type="text" id="nm" maxlength="20" placeholder="Username" autocomplete="off"><div style="height:12px"></div><button class="btn pri" id="nm-ok" style="width:100%">Continue</button></div></div>
+<div id="toast" role="status"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script>
+(()=>{
+'use strict';
+const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
+const el=(t,a={},...k)=>{const e=document.createElement(t);for(const[x,y]of Object.entries(a)){if(x==='class')e.className=y;else if(x.startsWith('on'))e[x]=y;else if(y!==false&&y!=null)e.setAttribute(x,y)}e.append(...k);return e};
+const PAD=2;
+let AC=null;const ac=()=>AC||(AC=new(window.AudioContext||window.webkitAudioContext)());
+const fmt=t=>{t=Math.max(0,t);return Math.floor(t/60)+':'+(t%60).toFixed(1).padStart(4,'0')};
+let tt;const toast=m=>{const t=$('#toast');t.textContent=m;t.classList.add('show');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('show'),4800)};
+const decode=async ab=>{try{return await ac().decodeAudioData(ab)}catch(e){return null}};
+
+/* ---------- state ---------- */
+const ME={name:'',chars:new Set(),ready:false};
+try{ME.name=localStorage.getItem('vd-name')||''}catch(e){}
+let P=null;            // {title,mode:'pack'|'video',video,music,aud,chars,clips}
+const REC={};          // clipId -> {buf,by,v}
+let SESSION=false,QI=0,RUN=null,ROOM=null,DB=null,MIC=null,SEL=null;
+const FIREBASE={apiKey:"AIzaSyDQf8M0pO-PIy65g3tBK_jesh3m5-V76Mw",authDomain:"voicer-dub.firebaseapp.com",projectId:"voicer-dub",storageBucket:"voicer-dub.firebasestorage.app",messagingSenderId:"397256760159",appId:"1:397256760159:web:13d98d6ae3be51bf0834ea"};
+// Rooms use Claude's built-in storage on claude.ai, and Firebase Firestore everywhere else (GitHub Pages etc.).
+async function initFirebase(){
+ const V='10.12.2',A=await import(`https://www.gstatic.com/firebasejs/${V}/firebase-app.js`),F=await import(`https://www.gstatic.com/firebasejs/${V}/firebase-firestore.js`);
+ const fs=F.getFirestore(A.initializeApp(FIREBASE)),snap=s=>({exists:s.exists(),data:()=>s.data(),id:s.id});
+ return{
+  doc:p=>({get:async()=>snap(await F.getDoc(F.doc(fs,p))),set:d=>F.setDoc(F.doc(fs,p),d)}),
+  collection:p=>({onSnapshot:(cb,err)=>F.onSnapshot(F.collection(fs,p),q=>cb({docs:q.docs.map(snap)}),err)})
+ };
+}
+(async()=>{
+ try{DB=window.claude?await window.claude.use('db'):null}catch(e){DB=null}
+ if(!DB){try{DB=await initFirebase()}catch(e){DB=null}}
+ renderMP();
+})();
+
+/* ---------- loading ---------- */
+function parseTxt(t){
+ const g=k=>((t.match(new RegExp(k+'=(.*)'))||[])[1]||'').trim();
+ const cap=g('caption').replace(/^"|"$/g,'').replace(/^\[[^\]]*\]\s*/,'');
+ const ts=g('dub_timestamps').replace(/[\[\]]/g,'').split(',').map(Number).filter(n=>!isNaN(n)&&n>=0);
+ const ch=[...g('dub_characters').matchAll(/"([^"]*)"/g)].map(m=>m[1]),tg=[...g('tags').matchAll(/"([^"]*)"/g)].map(m=>m[1]);
+ return{cap,ts,ch:ch[0]||tg[0]||'Narrator'};
+}
+async function loadPack(file){
+ toast('Opening pack…');
+ const z=await JSZip.loadAsync(file);
+ const fs=Object.values(z.files).filter(f=>!f.dir);
+ const tail=n=>fs.find(f=>f.name.split('/').pop()===n);
+ const isMeta=f=>{const n=f.name.split('/').pop();return /\.(txt|ini)$/i.test(n)&&!n.startsWith('_')};
+ const txts=fs.filter(isMeta).sort((a,b)=>a.name.localeCompare(b.name,undefined,{numeric:true}));
+ let title=file.name.replace(/\.zip$/i,'');
+ const info=tail('_pack_info.ini');
+ if(info){const m=(await info.async('string')).match(/title="([^"]*)"/);if(m)title=m[1]}
+ const clips=[];
+ for(const f of txts){
+  const base=f.name.replace(/\.(txt|ini)$/i,''),d=parseTxt(await f.async('string')),mp=['mp3','wav','ogg'].map(x=>z.file(base+'.'+x)).find(Boolean),pn=z.file(base+'.png');
+  const ref=mp?await decode(await mp.async('arraybuffer')):null;
+  clips.push({id:String(clips.length),char:d.ch,caption:d.cap,at:d.ts.length?d.ts:[0],dur:ref?ref.duration:2,ref,
+   img:pn?URL.createObjectURL(new Blob([await pn.async('arraybuffer')],{type:'image/png'})):null});
+ }
+ const vf=fs.find(f=>/dub_video\.(ogv|mp4|webm)$/i.test(f.name)),bt=fs.find(f=>/_backing_track\.(mp3|ogg|wav)$/i.test(f.name));
+ const ext=vf?vf.name.split('.').pop().toLowerCase():'';
+ const video=vf?URL.createObjectURL(new Blob([await vf.async('arraybuffer')],{type:ext==='ogv'?'video/ogg':'video/'+ext})):null;
+ const music=bt?await decode(await bt.async('arraybuffer')):null;
+ P={title,file:file.name,mode:'pack',video,music,aud:null,chars:[...new Set(clips.map(c=>c.char))],clips};
+ clearRec();ME.chars=new Set();
+ toast(`Loaded ${clips.length} clips.`);
+}
+async function loadVideo(file){
+ toast('Reading video…');
+ const url=URL.createObjectURL(file);let aud=null;
+ try{aud=await ac().decodeAudioData(await file.arrayBuffer())}catch(e){toast('Couldn’t read this video’s audio, so waveforms are unavailable.')}
+ P={title:file.name.replace(/\.[^.]+$/,''),file:file.name,src:file,mode:'video',video:url,music:null,aud,chars:[],clips:[]};
+ clearRec();ME.chars=new Set();SEL=null;
+}
+function clearRec(){for(const k in REC)delete REC[k]}
+function slice(buf,at,dur){
+ if(!buf)return null;const sr=buf.sampleRate,a=Math.floor(at*sr),n=Math.max(1,Math.floor(dur*sr));
+ const o=ac().createBuffer(1,n,sr),d=o.getChannelData(0),s=buf.getChannelData(0);
+ for(let i=0;i<n&&a+i<s.length;i++)d[i]=s[a+i];return o;
+}
+const meta=()=>({title:P.title,file:P.file||P.title,mode:P.mode,lib:P.lib||'',chars:P.chars,clips:P.clips.map(c=>({id:c.id,char:c.char,caption:c.caption,at:c.at,dur:c.dur}))});
+function applyMeta(m){
+ if(!P||P.mode!==m.mode){toast('That file doesn’t match the host’s project type.');return false}
+ if(m.mode==='video'){P.clips=m.clips.map(c=>({...c,ref:slice(P.aud,c.at[0],c.dur),img:null}))}
+ else{if(P.clips.length!==m.clips.length)toast('This pack has a different number of clips than the host’s.');P.clips.forEach((c,i)=>{const x=m.clips[i];if(x){c.char=x.char;c.caption=x.caption}})}
+ P.chars=m.chars;P.title=m.title;return true;
+}
+
+/* ---------- waveforms ---------- */
+function drawWave(cv,buf,t0,t1,col){
+ const dpr=devicePixelRatio||1,w=cv.clientWidth,h=cv.clientHeight;if(!w)return;
+ cv.width=w*dpr;cv.height=h*dpr;const g=cv.getContext('2d');g.scale(dpr,dpr);
+ if(!buf)return;const d=buf.getChannelData(0),sr=buf.sampleRate;g.fillStyle=col;
+ for(let x=0;x<w;x++){
+  const a=Math.floor((t0+(t1-t0)*x/w)*sr),b=Math.floor((t0+(t1-t0)*(x+1)/w)*sr);
+  if(b<=0||a>=d.length)continue;let m=0;const st=Math.max(1,Math.floor((b-a)/24));
+  for(let i=Math.max(0,a);i<Math.min(b,d.length);i+=st){const v=Math.abs(d[i]);if(v>m)m=v}
+  const bh=Math.max(1,Math.min(1,m*1.4)*h*.9);g.fillRect(x,(h-bh)/2,1,bh);
+ }
+}
+function shade(cv,fa,fb,col){const g=cv.getContext('2d'),dpr=devicePixelRatio||1,w=cv.width,h=cv.height;g.setTransform(1,0,0,1,0,0);g.fillStyle=col;g.fillRect(w*fa,0,w*(fb-fa),h)}
+function drawClip(c){
+ const span=c.dur+PAD*2,w1=$('#w1'),w2=$('#w2'),r=REC[c.id];
+ drawWave(w1,c.ref,-PAD,c.dur+PAD,'#bdbdbd');shade(w1,0,PAD/span,'#ffffff14');shade(w1,(PAD+c.dur)/span,1,'#ffffff14');
+ drawWave(w2,r?r.buf:null,0,span,'#fff');shade(w2,0,PAD/span,'#ffffff14');shade(w2,(PAD+c.dur)/span,1,'#ffffff14');
+ $('#w2l').textContent=r?`Your take${r.by&&r.by!==ME.name?' ('+r.by+')':''}`:'Nothing recorded yet';
+ $('#ph1').style.left=$('#ph2').style.left='0%';
+}
+
+/* ---------- navigation ---------- */
+function show(v,nav){
+ stopRun();stopFinal();
+ for(const s of $$('main>section'))s.hidden=s.id!==v;
+ for(const b of $$('#nav [data-v]'))b.classList.toggle('on',b.dataset.v===(nav||v));
+ if(v==='sp')renderSP();if(v==='mp')renderMP();if(v==='ws')renderWS();if(v==='wt')renderWatch();
+}
+$$('#nav [data-v]').forEach(b=>b.onclick=()=>{SESSION=false;show(b.dataset.v)});
+function renderMe(){$('#me').replaceChildren(el('span',{},'Signed in as'),el('b',{},ME.name||'…'))}
+$('#me').onclick=()=>{$('#login').hidden=false;$('#nm').value=ME.name;$('#nm').focus()};
+function saveName(){const v=$('#nm').value.trim();if(!v)return;ME.name=v;try{localStorage.setItem('vd-name',v)}catch(e){}$('#login').hidden=true;renderMe()}
+$('#nm-ok').onclick=saveName;$('#nm').onkeydown=e=>{if(e.key==='Enter')saveName()};
+
+/* ---------- singleplayer ---------- */
+const mine=c=>ME.chars.has(c.char);
+const queue=()=>P?P.clips.filter(mine):[];
+const left=ch=>P.clips.filter(c=>c.char===ch&&!REC[c.id]).length;
+function chips(box,onTap,takenBy,src){
+ src=src||P;box.replaceChildren();
+ if(!src||!src.chars.length){box.append(el('span',{class:'mono'},'Load a project first.'));return}
+ for(const ch of src.chars){
+  const n=src.clips.filter(c=>c.char===ch).length,tk=takenBy&&takenBy(ch);
+  box.append(el('button',{class:'chip'+(ME.chars.has(ch)?' on':''),disabled:!!tk,title:tk?'Taken by '+tk:null,onclick:()=>onTap(ch)},ch,el('small',{},String(n))));
+ }
+}
+function renderSP(){
+ $('#sp-setup').hidden=SESSION;$('#sp-run').hidden=!SESSION;
+ if(SESSION){startView();return}
+ $('#sp-proj').textContent=P?`${P.title}: ${P.clips.length} clips, ${P.chars.length} characters`:'No project loaded yet.';
+ chips($('#sp-chars'),ch=>{ME.chars.has(ch)?ME.chars.delete(ch):ME.chars.add(ch);renderSP()});
+ $('#sp-start').disabled=!(P&&P.clips.length&&ME.chars.size);
+}
+$('#sp-zip').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{await loadPack(f)}catch(x){toast('That doesn’t look like a dub pack.')}renderSP()};
+$('#sp-ws').onclick=()=>{if(!P||!P.clips.length)toast('Nothing in the Workshop yet. Add some clips there first.');else renderSP()};
+$('#sp-start').onclick=()=>{SESSION=true;QI=0;renderSP()};
+$('#sp-back').onclick=()=>{SESSION=false;stopRun();show(ROOM?'mp':'sp')};
+$('#sp-end').onclick=async()=>{stopRun();
+ if(!ROOM){show('wt','sp');return}
+ const n=queue().filter(c=>!REC[c.id]).length;
+ if(n)return toast(`Record your remaining ${n} clip${n>1?'s':''} first.`);
+ ME.ready=true;await pushMe();SESSION=false;show('mp');toast('Marked as done. Waiting for everyone else.')};
+$('#sp-swap').onchange=e=>{const f=e.target.files[0];e.target.value='';if(!f||!P)return;P.video=URL.createObjectURL(f);$('#vid').src=P.video;toast('Video swapped.')};
+function startView(){
+ $('#sp-title').textContent=P.title;$('#sp-end').textContent=ROOM?'Done reviewing':'Finish and watch';
+ const v=$('#vid');if(v.dataset.u!==String(P.video)){v.dataset.u=P.video;if(P.video)v.src=P.video}
+ v.onerror=()=>toast('This browser can’t play that video. Use Swap video with an MP4, or try Firefox for .ogv packs.');
+ showClip();
+}
+function showClip(){
+ const Q=queue();if(!Q.length){toast('You have no characters selected.');return}
+ QI=Math.min(Math.max(QI,0),Q.length-1);const c=Q[QI],r=REC[c.id];
+ const rem=Q.filter(x=>!REC[x.id]).length;$('#sp-pos').textContent=`Clip ${QI+1} of ${Q.length}`+(rem?` · ${rem} left to record`:' · All recorded. Review your clips, then press the button at the top right.');$('#sp-char').textContent=c.char;$('#sp-caption').textContent=c.caption;
+ const im=$('#sp-img');im.hidden=!c.img;if(c.img)im.src=c.img;
+ $('#b-prec').disabled=!r;$('#b-rec').textContent=r?'Re-record':'Record';$('#b-prev').disabled=QI===0;$('#b-next').disabled=QI>=Q.length-1;
+ const v=$('#vid');try{v.currentTime=Math.max(0,c.at[0])}catch(e){}
+ $('#cap').textContent='';drawClip(c);showAcc(c);renderTally();
+}
+function env(buf,t0,n,hop){const d=buf.getChannelData(0),sr=buf.sampleRate,w=Math.floor(hop*sr),o=new Float32Array(n);for(let k=0;k<n;k++){const a=Math.floor((t0+k*hop)*sr);let s=0,m=0;for(let i=Math.max(0,a);i<Math.min(d.length,a+w);i+=4){s+=d[i]*d[i];m++}o[k]=m?Math.sqrt(s/m):0}return o}
+function corr(a,b){const n=a.length;let ma=0,mb=0;for(let i=0;i<n;i++){ma+=a[i];mb+=b[i]}ma/=n;mb/=n;let x=0,ya=0,yb=0;for(let i=0;i<n;i++){const p=a[i]-ma,q=b[i]-mb;x+=p*q;ya+=p*p;yb+=q*q}return ya&&yb?x/Math.sqrt(ya*yb):0}
+function score(c,buf){
+ if(!c||!c.ref)return{};const hop=.02,n=Math.max(5,Math.floor(c.dur/hop)),R=env(c.ref,0,n,hop),L=Math.round(.6/hop),base=Math.round(PAD/hop),S=env(buf,0,n+base*2+L*2,hop);
+ let best=-1,bl=0;
+ for(let l=-L;l<=L;l++){if(base+l<0)continue;const seg=S.subarray(base+l,base+l+n);if(seg.length<n)continue;const cc=corr(R,seg);if(cc>best){best=cc;bl=l}}
+ return{acc:Math.round(Math.min(1,Math.max(0,(best-.05)/.65))*100),off:Math.round(bl*hop*1000)};
+}
+function showAcc(c){const r=REC[c.id],b=$('#acc');b.replaceChildren();if(!r||r.acc==null)return;
+ b.append(el('b',{style:'font-size:28px'},r.acc+'%'),el('span',{class:'mono'},' accuracy'),el('div',{class:'mono'},Math.abs(r.off)<80?'Timing on the beat':`Timing ${Math.abs(r.off)}ms ${r.off>0?'late':'early'}`))}
+function renderTally(){
+ const box=$('#tally');box.replaceChildren();
+ for(const ch of P.chars){
+  const who=ME.chars.has(ch)?ME.name:(ROOM&&(ROOM.players.find(p=>(p.chars||[]).includes(ch))||{}).name)||'Original voice';
+  const n=left(ch);
+  box.append(el('div',{class:ME.chars.has(ch)?'you':''},el('b',{},ch),el('span',{},n?`${n} left`:'Done'),el('small',{},who)));
+ }
+}
+function go(d){stopRun();QI+=d;showClip();const c=queue()[QI];if(c&&d)runClip(c,'ref')}
+$('#b-prev').onclick=()=>go(-1);$('#b-next').onclick=()=>go(1);
+$('#b-play').onclick=()=>RUN?stopRun():runClip(queue()[QI],'ref');
+$('#b-prec').onclick=()=>runClip(queue()[QI],'rec');
+$('#b-rec').onclick=()=>RUN&&RUN.mode==='record'?stopRun():runClip(queue()[QI],'record');
+
+async function getMic(){
+ if(MIC&&MIC.active)return MIC;
+ try{MIC=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true}});return MIC}
+ catch(e){toast('Microphone is blocked. Allow mic access for this page and try again.');return null}
+}
+function stopRun(){
+ if(!RUN)return;const r=RUN;RUN=null;cancelAnimationFrame(r.raf);
+ r.src.forEach(s=>{try{s.stop()}catch(e){}});
+ if(r.rec&&r.rec.state!=='inactive')r.rec.stop();
+ const v=$('#vid');if(v)v.pause();$('#cap').textContent='';
+ $('#b-rec').classList.remove('live');$('#b-play').textContent='Play Clip';
+}
+async function runClip(c,mode){
+ if(!c)return;stopRun();const a=ac();await a.resume();
+ let rec=null,chunks=[];
+ if(mode==='record'){const m=await getMic();if(!m)return;
+  rec=new MediaRecorder(m,{audioBitsPerSecond:32000});rec.ondataavailable=e=>e.data.size&&chunks.push(e.data);}
+ const s0=c.at[0]-PAD,s1=c.at[0]+c.dur+PAD,T=a.currentTime+.15,src=[];
+ const play=(buf,off)=>{const s=a.createBufferSource();s.buffer=buf;s.connect(a.destination);s.start(T+off);src.push(s)};
+ if(mode==='ref'&&c.ref)play(c.ref,PAD);
+ if(mode==='rec'&&REC[c.id])play(REC[c.id].buf,0);
+ const v=$('#vid');try{v.currentTime=Math.max(0,s0)}catch(e){}
+ const t0=performance.now()+150;let vstart=false,rstart=false;
+ const me={mode,src,rec,raf:0};RUN=me;
+ if(mode==='record')$('#b-rec').classList.add('live');
+ $('#b-rec').textContent=mode==='record'?'Stop':(REC[c.id]?'Re-record':'Record');
+ if(mode!=='record')$('#b-play').textContent='Stop';
+ const ph=$(mode==='rec'?'#ph2':'#ph1'),ph2=$('#ph2');
+ const done=()=>{if(RUN===me)stopRun();if(mode==='record')setTimeout(()=>showClip(),350)};
+ if(rec)rec.onstop=async()=>{
+  const blob=new Blob(chunks,{type:rec.mimeType}),buf=await decode(await blob.arrayBuffer());
+  if(!buf){toast('That recording couldn’t be read. Try again.');return}
+  REC[c.id]={buf,by:ME.name,v:Date.now(),...score(c,buf)};if(ROOM&&ME.ready){ME.ready=false;pushMe()}showClip();shareTake(c,blob,REC[c.id].v);
+ };
+ const tick=()=>{
+  if(RUN!==me)return;const vt=s0+(performance.now()-t0)/1000;
+  if(performance.now()>=t0&&rec&&!rstart){rstart=true;rec.start()}
+  if(vt>=s1){done();return}
+  if(vt>=0&&!vstart){vstart=true;try{v.currentTime=vt}catch(e){}v.play().catch(()=>{})}
+  const f=Math.min(100,Math.max(0,(vt-s0)/(s1-s0)*100))+'%';$('#ph1').style.left=f;ph2.style.left=f;
+  $('#cap').textContent=vt>=c.at[0]&&vt<=c.at[0]+c.dur?c.caption:'';
+  me.raf=requestAnimationFrame(tick);
+ };
+ tick();
+}
+
+/* ---------- workshop ---------- */
+const wv=()=>$('#wvid');
+function renderWS(){
+ $('#ws-drop').hidden=!!(P&&P.mode==='video');$('#ws-ed').hidden=!(P&&P.mode==='video');
+ if(!P||P.mode!=='video')return;
+ if(wv().dataset.u!==P.video){wv().dataset.u=P.video;wv().src=P.video}
+ $('#chars').replaceChildren(...P.chars.map(c=>el('option',{value:c})));
+ const L=$('#ws-list');L.replaceChildren();
+ if(!P.clips.length)L.append(el('div',{class:'none'},'No clips yet. Select part of the waveform, then add a character and caption.'));
+ P.clips.forEach((c,i)=>L.append(el('div',{class:'it'},
+  el('span',{class:'mono'},`${fmt(c.at[0])}–${fmt(c.at[0]+c.dur)}`),el('b',{},c.char),el('span',{},c.caption),
+  el('span',{class:'row'},el('button',{class:'btn',onclick:()=>{SEL={a:c.at[0],b:c.at[0]+c.dur};wv().currentTime=c.at[0];drawWS();playSel()}},'Play'),
+   el('button',{class:'btn',onclick:()=>{P.clips.splice(i,1);P.chars=[...new Set(P.clips.map(x=>x.char))];renderWS()}},'Delete')))));
+ requestAnimationFrame(drawWS);
+}
+function drawWS(){
+ const cv=$('#ww');if(!P||!P.aud||!cv.clientWidth)return;const d=P.aud.duration;
+ drawWave(cv,P.aud,0,d,'#9a9a9a');
+ for(const c of P.clips)shade(cv,c.at[0]/d,(c.at[0]+c.dur)/d,'#ffffff30');
+ if(SEL){const a=Math.min(SEL.a,SEL.b),b=Math.max(SEL.a,SEL.b);
+  shade(cv,Math.max(0,a-PAD)/d,a/d,'#ffffff14');shade(cv,b/d,Math.min(d,b+PAD)/d,'#ffffff14');shade(cv,a/d,b/d,'#ffffff55');
+  $('#m-info').textContent=`${fmt(a)} to ${fmt(b)} (${(b-a).toFixed(1)}s), plus ${PAD}s of space each side`}
+}
+function wsPos(e){const r=$('#wwv').getBoundingClientRect();return Math.min(1,Math.max(0,(e.clientX-r.left)/r.width))*(P.aud?P.aud.duration:wv().duration||0)}
+let drag=null;
+$('#wwv').onpointerdown=e=>{if(!P)return;drag={x:e.clientX,a:wsPos(e)};$('#wwv').setPointerCapture(e.pointerId)};
+$('#wwv').onpointermove=e=>{if(!drag)return;if(Math.abs(e.clientX-drag.x)>4){SEL={a:drag.a,b:wsPos(e)};drawWS()}};
+$('#wwv').onpointerup=e=>{if(!drag)return;if(Math.abs(e.clientX-drag.x)<=4){wv().currentTime=drag.a}drag=null;drawWS()};
+$('#m-in').onclick=()=>{SEL={a:wv().currentTime,b:SEL?Math.max(SEL.b,wv().currentTime):wv().currentTime};drawWS()};
+$('#m-out').onclick=()=>{SEL={a:SEL?SEL.a:0,b:wv().currentTime};drawWS()};
+function playSel(){if(!SEL)return toast('Select a line first.');const a=Math.min(SEL.a,SEL.b),b=Math.max(SEL.a,SEL.b),v=wv();v.currentTime=a;v.play();const h=()=>{if(v.currentTime>=b){v.pause();v.removeEventListener('timeupdate',h)}};v.addEventListener('timeupdate',h)}
+$('#m-play').onclick=playSel;
+wv().addEventListener('timeupdate',()=>{if(P&&P.aud)$('#wph').style.left=wv().currentTime/P.aud.duration*100+'%';const t=wv().currentTime,c=P&&P.clips.find(c=>t>=c.at[0]&&t<=c.at[0]+c.dur);$('#wcap').textContent=c?c.caption:''});
+$('#f-add').onclick=()=>{
+ const ch=$('#f-char').value.trim(),cap=$('#f-cap').value.trim();
+ if(!SEL||Math.abs(SEL.b-SEL.a)<.2)return toast('Select a line on the waveform first.');
+ if(!ch)return toast('Enter a character name.');
+ const at=Math.min(SEL.a,SEL.b),dur=Math.abs(SEL.b-SEL.a);
+ P.clips.push({id:'',char:ch,caption:cap,at:[at],dur,ref:slice(P.aud,at,dur),img:null});
+ P.clips.sort((x,y)=>x.at[0]-y.at[0]).forEach((c,i)=>c.id=String(i));
+ if(!P.chars.includes(ch))P.chars.push(ch);
+ $('#f-cap').value='';SEL=null;$('#m-info').textContent='Clip added. Select the next line.';renderWS();
+};
+$('#f-dub').onclick=()=>{if(!P.clips.length)return toast('Add at least one clip first.');SESSION=false;show('sp')};
+function wav(buf){const n=buf.length,sr=buf.sampleRate,d=buf.getChannelData(0),o=new DataView(new ArrayBuffer(44+n*2)),s=(i,t)=>{for(let k=0;k<t.length;k++)o.setUint8(i+k,t.charCodeAt(k))};s(0,'RIFF');o.setUint32(4,36+n*2,true);s(8,'WAVEfmt ');o.setUint32(16,16,true);o.setUint16(20,1,true);o.setUint16(22,1,true);o.setUint32(24,sr,true);o.setUint32(28,sr*2,true);o.setUint16(32,2,true);o.setUint16(34,16,true);s(36,'data');o.setUint32(40,n*2,true);for(let i=0;i<n;i++){const v=Math.max(-1,Math.min(1,d[i]));o.setInt16(44+i*2,v<0?v*32768:v*32767,true)}return o.buffer}
+async function saveBlob(blob,name){try{const d=window.claude?await window.claude.use('downloads'):null;if(!d)throw 0;await d.save({filename:name,data:blob})}catch(e){const u=URL.createObjectURL(blob);el('a',{href:u,download:name}).click()}}
+$('#f-exp').onclick=async()=>{
+ if(!P||!P.clips.length)return toast('Add at least one clip first.');
+ toast('Building pack…');
+ const safe=s=>s.replace(/[^\w .-]/g,''),z=new JSZip(),dir=z.folder(safe(P.title)||'Dub Pack'),cnt={};
+ dir.file('_pack_info.ini',`[data]\r\n\r\ntitle="${P.title.replace(/"/g,'')}"\r\nauthors=["${ME.name.replace(/"/g,'')}"]\r\n`);
+ dir.file('_author.txt',ME.name);
+ P.clips.forEach((c,i)=>{
+  const k=c.char.replace(/\W+/g,'_'),n=cnt[k]=(cnt[k]||0)+1,b=`${String(i+1).padStart(2,'0')}_${k}_${n}`;
+  dir.file(b+'.ini',`[data]\r\n\r\ncaption="${c.caption.replace(/"/g,'\u201d')}"\r\ntags=["${c.char}"]\r\ndub_timestamps=[${c.at.map(t=>+t.toFixed(3)).join(', ')}]\r\ndub_characters=["${c.char}"]\r\ndub_only=true\r\n`);
+  if(c.ref)dir.file(b+'.wav',wav(c.ref));
+ });
+ if(P.aud){const bk=ac().createBuffer(1,P.aud.length,P.aud.sampleRate),bd=bk.getChannelData(0);bd.set(P.aud.getChannelData(0));
+  for(const c of P.clips){const a=Math.floor(c.at[0]*bk.sampleRate),b=Math.min(bd.length,Math.floor((c.at[0]+c.dur)*bk.sampleRate));bd.fill(0,a,b)}
+  dir.file('_backing_track.wav',wav(bk))}
+ if(P.src)dir.file('dub_video.'+(P.src.name.split('.').pop().toLowerCase()||'mp4'),P.src);
+ const blob=await z.generateAsync({type:'blob',compression:'STORE'});
+ await saveBlob(blob,(safe(P.title)||'dub-pack')+'.zip');toast('Pack exported.');
+};
+$('#ws-dz').onclick=e=>{if(e.target.tagName!=='INPUT')$('#ws-file').click()};
+['dragover','drop'].forEach(n=>$('#ws-dz').addEventListener(n,e=>{e.preventDefault();if(n==='drop'&&e.dataTransfer.files[0])pickVideo(e.dataTransfer.files[0])}));
+async function pickVideo(f){await loadVideo(f);renderWS()}
+$('#ws-file').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)pickVideo(f)};
+$('#ws-file2').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)pickVideo(f)};
+addEventListener('resize',()=>{if(!$('#ws').hidden)drawWS();if(SESSION&&!$('#sp').hidden)showClip()});
+
+/* ---------- multiplayer ---------- */
+const sid=n=>n.replace(/[^\w.-]/g,'_');
+function renderMP(){
+ const home=$('#mp-home'),room=$('#mp-room');
+ $('#mp-off').hidden=!!DB;home.hidden=!!ROOM||!DB;room.hidden=!ROOM;
+ $('#mp-cp').textContent=P?`${P.title}: ${P.clips.length} clips`:'No project loaded. Open a pack in Singleplayer or make clips in the Workshop first.';
+ $('#mp-create').disabled=!(P&&P.clips.length);
+ if(!ROOM)return;
+ const m=ROOM.meta,have=!!(P&&P.mode===m.mode&&P.clips.length===m.clips.length);
+ $('#mp-c').textContent=ROOM.code;$('#mp-load').hidden=have;
+ $('#ml-t').textContent=`You don’t have the pack yet: ${m.file||m.title}`;
+ $('#ml-p').textContent=`${m.clips.length} clips. `+(ROOM.link?'Download it, then open it here.':`${ROOM.host} hasn’t added a download link, so ask them for the file.`);
+ const dl=$('#ml-dl');dl.hidden=!ROOM.link;if(ROOM.link)dl.href=ROOM.link;
+ const owner=ch=>{const p=ROOM.players.find(p=>p.name!==ME.name&&(p.chars||[]).includes(ch));return p&&p.name};
+ chips($('#mp-chars'),async ch=>{ME.chars.has(ch)?ME.chars.delete(ch):ME.chars.add(ch);ME.ready=false;await pushMe();renderMP()},owner,ROOM.meta);
+ const L=$('#mp-players');L.replaceChildren();let all=true,any=false;const waiting=[];
+ for(const p of ROOM.players){
+  const mc=m.clips.filter(c=>(p.chars||[]).includes(c.char)),n=mc.filter(c=>!REC[c.id]).length,ok=!mc.length||(n===0&&p.ready);
+  if(mc.length)any=true;if(!ok){all=false;waiting.push(p.name)}
+  L.append(el('div',{class:'p'},el('span',{},el('b',{},p.name),'  ',el('span',{class:'mono'},(p.chars||[]).join(', ')||'no role yet')),el('span',{class:'mono'},!mc.length?'':n?`Recording, ${n} left`:p.ready?'Ready':'Reviewing')));
+ }
+ const R=$('#mp-roles');R.replaceChildren();
+ for(const ch of m.chars){const hs=ROOM.players.filter(p=>(p.chars||[]).includes(ch)).map(p=>p.name);
+  R.append(el('div',{class:'p'},el('b',{},ch),el('span',{class:'mono'},hs.length?hs.join(', '):'Nobody yet (original voice)')))}
+ $('#mp-go').disabled=!(have&&ME.chars.size);
+ $('#mp-watch').disabled=!(any&&all&&have);
+ $('#mp-hint').textContent=!any?'Choose roles to get started.':all?'Everyone is done. Ready to watch.':`Waiting on ${waiting.join(', ')}.`;
+}
+const pushMe=()=>DB.doc(`rooms/${ROOM.code}/players/${sid(ME.name)}`).set({name:ME.name,chars:[...ME.chars],ready:!!ME.ready,t:Date.now()});
+async function enter(code){
+ const s=await DB.doc('rooms/'+code).get();
+ if(!s.exists)return toast('No room with that code.');
+ const d=s.data();ROOM={code,meta:d.project,host:d.host,link:d.packUrl||'',players:[],unsub:[]};
+ if(P&&P.clips.length&&!(ROOM.host===ME.name)&&P.mode===d.project.mode)applyMeta(d.project);
+ ME.chars=new Set();ME.ready=false;await pushMe();
+ ROOM.unsub.push(DB.collection(`rooms/${code}/players`).onSnapshot(q=>{ROOM.players=q.docs.map(x=>x.data());renderMP();if(SESSION&&P)renderTally()}));
+ ROOM.unsub.push(DB.collection(`rooms/${code}/takes`).onSnapshot(async q=>{
+  for(const x of q.docs){const t=x.data(),cur=REC[x.id];if(cur&&cur.v===t.v)continue;
+   try{const ab=await (await fetch(`data:${t.mime};base64,${t.b64}`)).arrayBuffer(),buf=await decode(ab);if(buf)REC[x.id]={buf,by:t.by,v:t.v,...score(P&&P.clips.find(c=>c.id===x.id),buf)}}catch(e){}}
+  renderMP();if(SESSION&&P&&!RUN)showClip();
+ }));
+ renderMP();toast('Choose your role or roles below.');
+}
+async function shareTake(c,blob,v){
+ if(!ROOM||!DB)return;
+ const b64=await new Promise(r=>{const f=new FileReader();f.onload=()=>r(String(f.result).split(',')[1]);f.readAsDataURL(blob)});
+ if(b64.length>230000)return toast('That take is too long to share with the room. Keep it local or record it shorter.');
+ try{await DB.doc(`rooms/${ROOM.code}/takes/${c.id}`).set({by:ME.name,mime:blob.type||'audio/webm',b64,v})}catch(e){toast('Couldn’t share that take with the room.')}
+}
+$('#mp-create').onclick=async()=>{
+ const A='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';let code='';for(let i=0;i<5;i++)code+=A[Math.floor(Math.random()*A.length)];
+ const lk=$('#mp-link').value.trim(),auto='';if(lk&&!/^https:\/\//i.test(lk))return toast('The download link must start with https://');
+ try{await DB.doc('rooms/'+code).set({host:ME.name,created:Date.now(),project:meta(),packUrl:lk||auto});await enter(code)}catch(e){toast('Couldn’t create the room.')}
+};
+$('#mp-join').onclick=()=>{const c=$('#mp-code').value.trim().toUpperCase();if(c.length<5)return toast('Codes have 5 characters.');enter(c).catch(()=>toast('Couldn’t join that room.'))};
+$('#mp-leave').onclick=()=>{ROOM.unsub.forEach(u=>{try{u()}catch(e){}});ROOM=null;SESSION=false;renderMP()};
+$('#mp-file').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
+ try{if(/\.zip$/i.test(f.name))await loadPack(f);else await loadVideo(f);applyMeta(ROOM.meta)}catch(x){toast('Couldn’t open that file.')}renderMP()};
+$('#mp-go').onclick=async()=>{ME.ready=false;await pushMe();SESSION=true;QI=0;show('sp','mp')};
+$('#mp-watch').onclick=()=>show('wt','mp');
+
+/* ---------- final cut ---------- */
+let FIN=null;
+function renderWatch(){
+ const v=$('#fvid');if(!P||!P.clips.length){$('#wt-st').textContent='Nothing to watch yet.';return}
+ if(v.dataset.u!==String(P.video)){v.dataset.u=P.video;if(P.video)v.src=P.video}
+ v.muted=true;const n=P.clips.filter(c=>REC[c.id]).length;
+ $('#wt-st').textContent=`${n} of ${P.clips.length} clips recorded.`;
+}
+function capAt(t){for(const c of P.clips)for(const a of c.at)if(t>=a&&t<=a+c.dur)return c;return null}
+async function startFinal(dest){
+ stopFinal();const a=ac();await a.resume();const v=$('#fvid'),fill=$('#wt-fill').checked;
+ const T=a.currentTime+.2,master=a.createGain(),src=[];master.connect(a.destination);if(dest)master.connect(dest);
+ const voices=[];
+ for(const c of P.clips)for(const t of c.at){const r=REC[c.id];if(r)voices.push([t-PAD,r.buf,c.dur]);else if(fill&&c.ref)voices.push([t,c.ref,c.dur])}
+ const mus=P.mode==='pack'?P.music:P.aud;
+ if(mus){const g=a.createGain();g.gain.value=.28;g.connect(master);
+  if(P.mode==='video')for(const c of P.clips)for(const t of c.at){if(REC[c.id]||fill){g.gain.setValueAtTime(.28,T+Math.max(0,t-.05));g.gain.setValueAtTime(0,T+t);g.gain.setValueAtTime(.28,T+t+c.dur)}}
+  const s=a.createBufferSource();s.buffer=mus;s.connect(g);s.start(T);src.push(s)}
+ for(const[t,buf]of voices){if(t+buf.duration<0)continue;const s=a.createBufferSource();s.buffer=buf;s.connect(master);s.start(T+Math.max(0,t),t<0?-t:0);src.push(s)}
+ v.currentTime=0;v.muted=true;
+ const me={src,raf:0};FIN=me;setTimeout(()=>{if(FIN===me)v.play().catch(()=>{})},200);
+ const loop=()=>{if(FIN!==me)return;const c=capAt(v.currentTime);$('#fcap').textContent=c?c.caption:'';me.raf=requestAnimationFrame(loop)};loop();
+ return new Promise(res=>{v.onended=()=>{if(FIN===me)stopFinal();res()};me.res=res});
+}
+function stopFinal(){if(!FIN)return;const f=FIN;FIN=null;cancelAnimationFrame(f.raf);f.src.forEach(s=>{try{s.stop()}catch(e){}});$('#fvid').pause();$('#fcap').textContent='';$('#wt-play').textContent='Watch';f.res&&f.res()}
+$('#wt-play').onclick=()=>{if(FIN){stopFinal();return}if(!P)return;$('#wt-play').textContent='Stop';startFinal(null)};
+$('#wt-dl').onclick=async()=>{
+ if(!P||!P.video)return toast('No video loaded.');
+ const v=$('#fvid'),c=$('#xc'),w=Math.min(v.videoWidth||1280,1280),h=Math.round(w*((v.videoHeight||720)/(v.videoWidth||1280)));
+ c.width=w;c.height=h;const g=c.getContext('2d'),dest=ac().createMediaStreamDestination(),st=c.captureStream(30);
+ dest.stream.getAudioTracks().forEach(t=>st.addTrack(t));
+ const mime=['video/mp4;codecs=avc1,mp4a.40.2','video/mp4','video/webm;codecs=vp9,opus','video/webm'].find(m=>MediaRecorder.isTypeSupported(m));
+ if(!mime)return toast('This browser can’t record video for export.');
+ const rec=new MediaRecorder(st,{mimeType:mime,videoBitsPerSecond:4e6}),chunks=[];
+ rec.ondataavailable=e=>e.data.size&&chunks.push(e.data);
+ $('#wt-dl').disabled=true;rec.start(1000);
+ let live=true;const draw=()=>{if(!live)return;g.fillStyle='#000';g.fillRect(0,0,w,h);try{g.drawImage(v,0,0,w,h)}catch(e){}
+  const cp=capAt(v.currentTime);if(cp){g.font=`700 ${Math.round(h/20)}px sans-serif`;g.textAlign='center';g.lineWidth=6;g.strokeStyle='#000';g.fillStyle='#fff';g.strokeText(cp.caption,w/2,h*.92,w*.9);g.fillText(cp.caption,w/2,h*.92,w*.9)}
+  $('#wt-st').textContent=`Exporting in real time… ${Math.round(v.currentTime/(v.duration||1)*100)}%`;requestAnimationFrame(draw)};
+ draw();$('#wt-play').textContent='Stop';
+ await startFinal(dest);live=false;
+ const done=new Promise(r=>rec.onstop=r);rec.stop();await done;$('#wt-dl').disabled=false;
+ const ext=mime.includes('mp4')?'mp4':'webm',blob=new Blob(chunks,{type:mime.split(';')[0]}),name=`${P.title.replace(/[^\w -]/g,'')||'dub'}.${ext}`;
+ $('#wt-st').textContent='Export finished.';
+ if(ext==='webm')toast('This browser records WebM, so the file is .webm.');
+ try{const d=window.claude?await window.claude.use('downloads'):null;if(!d)throw 0;await d.save({filename:name,data:blob})}
+ catch(e){const u=URL.createObjectURL(blob);el('a',{href:u,download:name}).click()}
+};
+
+/* ---------- boot ---------- */
+renderMe();show('sp');
+if(!ME.name){$('#login').hidden=false;$('#nm').focus()}else $('#login').hidden=true;
+})();
+</script>
+</body>
+</html>
