@@ -227,7 +227,7 @@ label.f{display:block;color:var(--m);font-size:13px;margin:12px 0 5px}
   <div class="row" style="margin-top:12px">
    <button class="btn" id="m-in">Mark in</button><button class="btn" id="m-out">Mark out</button><button class="btn" id="m-play">Play selection</button><span class="mono" id="m-info">Drag on the waveform to select a line.</span>
   </div>
-  <div class="row" style="margin-top:12px"><label class="btn">Add instrumental<input id="ws-inst" type="file" accept="audio/*" hidden></label><label class="btn">Add vocals<input id="ws-voc" type="file" accept="audio/*" hidden></label><span class="mono" id="ws-stems"></span></div>
+  <div class="row" style="margin-top:12px"><label class="btn">Add instrumental<input id="ws-inst" type="file" accept="audio/*" hidden></label><label class="btn">Add vocals<input id="ws-voc" type="file" accept="audio/*" hidden></label><button class="btn" id="ws-split">Split vocals / backing</button><span class="mono" id="ws-stems"></span></div>
   <div class="grid2" style="margin-top:8px;max-width:none">
    <div><label class="f">Character</label><input type="text" id="f-char" list="chars" placeholder="e.g. Dan" autocomplete="off"><datalist id="chars"></datalist></div>
    <div><label class="f">Caption</label><input type="text" id="f-cap" placeholder="What they say" autocomplete="off"></div>
@@ -280,7 +280,7 @@ label.f{display:block;color:var(--m);font-size:13px;margin:12px 0 5px}
  <p class="lead" id="wt-lead">Everyone’s takes over the video, with the music turned down.</p>
  <div style="max-width:880px">
   <div class="vwrap"><video id="fvid" playsinline></video><div class="cap" id="fcap"></div></div>
-  <div class="row" style="margin-top:14px"><button class="btn pri" id="wt-play">Watch</button><button class="btn" id="wt-dl">Download MP4</button>
+  <div class="row" style="margin-top:14px"><button class="btn pri" id="wt-play">Watch</button><button class="btn" id="wt-dl">Download MP4</button><button class="btn" id="wt-stems">Download voice tracks (.zip)</button>
    <label class="mono"><input type="checkbox" id="wt-fill" checked> Use original lines for clips nobody recorded</label><label class="mono">Music <input type="range" id="wt-vol" min="0" max="100" value="28"></label></div>
   <p class="mono" id="wt-st"></p>
   <canvas id="xc" hidden></canvas>
@@ -780,7 +780,15 @@ $('#f-add').onclick=()=>{
  $('#f-cap').value='';SEL=null;$('#m-info').textContent='Clip added. Select the next line.';renderWS();
 };
 $('#f-dub').onclick=()=>{if(!P.clips.length)return toast('Add at least one clip first.');SESSION=false;show('sp')};
-function wav(buf){const n=buf.length,sr=buf.sampleRate,d=buf.getChannelData(0),o=new DataView(new ArrayBuffer(44+n*2)),s=(i,t)=>{for(let k=0;k<t.length;k++)o.setUint8(i+k,t.charCodeAt(k))};s(0,'RIFF');o.setUint32(4,36+n*2,true);s(8,'WAVEfmt ');o.setUint32(16,16,true);o.setUint16(20,1,true);o.setUint16(22,1,true);o.setUint32(24,sr,true);o.setUint32(28,sr*2,true);o.setUint16(32,2,true);o.setUint16(34,16,true);s(36,'data');o.setUint32(40,n*2,true);for(let i=0;i<n;i++){const v=Math.max(-1,Math.min(1,d[i]));o.setInt16(44+i*2,v<0?v*32768:v*32767,true)}return o.buffer}
+function wav(buf){
+ const n=buf.length,sr=buf.sampleRate,ch=Math.min(2,buf.numberOfChannels||1),data=[];
+ for(let c=0;c<ch;c++)data.push(buf.getChannelData(c));
+ const o=new DataView(new ArrayBuffer(44+n*ch*2)),s=(i,t)=>{for(let k=0;k<t.length;k++)o.setUint8(i+k,t.charCodeAt(k))};
+ s(0,'RIFF');o.setUint32(4,36+n*ch*2,true);s(8,'WAVEfmt ');o.setUint32(16,16,true);o.setUint16(20,1,true);o.setUint16(22,ch,true);
+ o.setUint32(24,sr,true);o.setUint32(28,sr*ch*2,true);o.setUint16(32,ch*2,true);o.setUint16(34,16,true);s(36,'data');o.setUint32(40,n*ch*2,true);
+ for(let i=0;i<n;i++)for(let c=0;c<ch;c++){const v=Math.max(-1,Math.min(1,data[c][i]));o.setInt16(44+(i*ch+c)*2,v<0?v*32768:v*32767,true)}
+ return o.buffer;
+}
 async function saveBlob(blob,name){try{const d=window.claude?await window.claude.use('downloads'):null;if(!d)throw 0;await d.save({filename:name,data:blob})}catch(e){const u=URL.createObjectURL(blob);el('a',{href:u,download:name}).click()}}
 $('#f-exp').onclick=async()=>{
  if(!P||!P.clips.length)return toast('Add at least one clip first.');
@@ -908,7 +916,7 @@ function renderWatch(){
  $('#wt-st').textContent=`${n} of ${P.clips.length} clips recorded.`;
 }
 function capAt(t){for(const c of P.clips)for(const a of c.at)if(t>=a&&t<=a+c.dur)return c;return null}
-async function startFinal(dest){
+async function startFinal(dest,opts={}){
  stopFinal();const a=ac();await a.resume();const v=$('#fvid'),fill=$('#wt-fill').checked;
  const T=a.currentTime+.2,master=a.createGain(),src=[];master.connect(a.destination);if(dest)master.connect(dest);
  const voices=[];
@@ -919,33 +927,81 @@ async function startFinal(dest){
   const s=a.createBufferSource();s.buffer=mus;s.connect(g);s.start(T);src.push(s)}
  for(const[t,buf]of voices){if(t+buf.duration<0)continue;const s=a.createBufferSource();s.buffer=buf;s.connect(master);s.start(T+Math.max(0,t),t<0?-t:0);src.push(s)}
  v.currentTime=0;v.muted=true;
- const me={src,raf:0};FIN=me;setTimeout(()=>{if(FIN===me)v.play().catch(()=>{})},200);
+ const me={src,raf:0};FIN=me;
+ if(opts.autoplay!==false)setTimeout(()=>{if(FIN===me)v.play().catch(()=>{})},200);
  const loop=()=>{if(FIN!==me)return;const c=capAt(v.currentTime);setCap($('#fcap'),c);me.raf=requestAnimationFrame(loop)};loop();
- return new Promise(res=>{v.onended=()=>{if(FIN===me)stopFinal();res()};me.res=res});
+ return new Promise(res=>{
+  if(opts.autoplay!==false)v.onended=()=>{if(FIN===me)stopFinal();res()};
+  me.res=res;
+ });
 }
 function stopFinal(){if(!FIN)return;const f=FIN;FIN=null;cancelAnimationFrame(f.raf);f.src.forEach(s=>{try{s.stop()}catch(e){}});$('#fvid').pause();$('#fcap').textContent='';$('#wt-play').textContent='Watch';f.res&&f.res()}
 $('#wt-play').onclick=()=>{if(FIN){stopFinal();return}if(!P)return;$('#wt-play').textContent='Stop';startFinal(null)};
 $('#wt-dl').onclick=async()=>{
  if(!P||!P.video)return toast('No video loaded.');
- const v=$('#fvid'),c=$('#xc'),w=Math.min(v.videoWidth||1280,1280),h=Math.round(w*((v.videoHeight||720)/(v.videoWidth||1280)));
+ const v=$('#fvid'),c=$('#xc');
+ if(!v.videoWidth)return toast('The video hasn’t loaded yet. Wait a moment and try again.');
+ const w=Math.min(v.videoWidth||1280,1280),h=Math.round(w*((v.videoHeight||720)/(v.videoWidth||1280)));
  c.width=w;c.height=h;const g=c.getContext('2d'),dest=ac().createMediaStreamDestination(),st=c.captureStream(30);
  dest.stream.getAudioTracks().forEach(t=>st.addTrack(t));
  const mime=['video/mp4;codecs=avc1,mp4a.40.2','video/mp4','video/webm;codecs=vp9,opus','video/webm'].find(m=>MediaRecorder.isTypeSupported(m));
  if(!mime)return toast('This browser can’t record video for export.');
+ const dur=Number.isFinite(v.duration)&&v.duration>0?v.duration:Math.max(1,...P.clips.map(x=>Math.max(...x.at)+x.dur));
  const rec=new MediaRecorder(st,{mimeType:mime,videoBitsPerSecond:4e6}),chunks=[];
  rec.ondataavailable=e=>e.data.size&&chunks.push(e.data);
- $('#wt-dl').disabled=true;rec.start(1000);
- let live=true;const draw=()=>{if(!live)return;g.fillStyle='#000';g.fillRect(0,0,w,h);try{g.drawImage(v,0,0,w,h)}catch(e){}
-  const cp=capAt(v.currentTime);if(cp){g.textAlign='center';g.strokeStyle='#000';g.fillStyle='#fff';g.font=`600 ${Math.round(h/34)}px sans-serif`;g.lineWidth=4;g.strokeText(cp.char.toUpperCase(),w/2,h*.92-h/17,w*.9);g.fillText(cp.char.toUpperCase(),w/2,h*.92-h/17,w*.9);g.font=`700 ${Math.round(h/20)}px sans-serif`;g.lineWidth=6;g.strokeText(cp.caption,w/2,h*.92,w*.9);g.fillText(cp.caption,w/2,h*.92,w*.9)}
-  $('#wt-st').textContent=`Exporting in real time… ${Math.round(v.currentTime/(v.duration||1)*100)}%`;requestAnimationFrame(draw)};
- draw();$('#wt-play').textContent='Stop';
- await startFinal(dest);live=false;
+ $('#wt-dl').disabled=true;$('#wt-play').textContent='Stop';
+ let live=true,drawRaf=0;
+ const draw=()=>{
+  if(!live)return;
+  g.fillStyle='#000';g.fillRect(0,0,w,h);try{g.drawImage(v,0,0,w,h)}catch(e){}
+  const cp=capAt(v.currentTime);
+  if(cp){g.textAlign='center';g.strokeStyle='#000';g.fillStyle='#fff';g.font=`600 ${Math.round(h/34)}px sans-serif`;g.lineWidth=4;g.strokeText(cp.char.toUpperCase(),w/2,h*.92-h/17,w*.9);g.fillText(cp.char.toUpperCase(),w/2,h*.92-h/17,w*.9);g.font=`700 ${Math.round(h/20)}px sans-serif`;g.lineWidth=6;g.strokeText(cp.caption,w/2,h*.92,w*.9);g.fillText(cp.caption,w/2,h*.92,w*.9)}
+  $('#wt-st').textContent=`Exporting in real time… ${Math.min(100,Math.round(v.currentTime/dur*100))}%`;
+  drawRaf=requestAnimationFrame(draw);
+ };
+ draw();rec.start(1000);
+ try{
+  stopFinal();startFinal(dest,{autoplay:false});
+  await new Promise(r=>{const w8=()=>FIN?r():setTimeout(w8,20);w8()});
+  v.currentTime=0;
+  await new Promise(r=>setTimeout(r,200));
+  await v.play();
+  await new Promise(res=>{
+   const limit=performance.now()+(dur+8)*1000;
+   const check=()=>{if(!live||v.currentTime>=dur-.05||performance.now()>limit)return res();requestAnimationFrame(check)};
+   check();
+  });
+  await new Promise(r=>setTimeout(r,400));
+ }catch(e){toast('Video playback failed during export: '+(e.message||e))}
+ live=false;cancelAnimationFrame(drawRaf);stopFinal();
  const done=new Promise(r=>rec.onstop=r);rec.stop();await done;$('#wt-dl').disabled=false;
  const ext=mime.includes('mp4')?'mp4':'webm',blob=new Blob(chunks,{type:mime.split(';')[0]}),name=`${P.title.replace(/[^\w -]/g,'')||'dub'}.${ext}`;
  $('#wt-st').textContent='Export finished.';
  if(ext==='webm')toast('This browser records WebM, so the file is .webm.');
  try{const d=window.claude?await window.claude.use('downloads'):null;if(!d)throw 0;await d.save({filename:name,data:blob})}
  catch(e){const u=URL.createObjectURL(blob);el('a',{href:u,download:name}).click()}
+};
+$('#wt-stems').onclick=async()=>{
+ if(!P||!P.clips.length)return toast('Nothing to export yet.');
+ toast('Building voice tracks…');
+ const z=new JSZip(),fill=$('#wt-fill').checked;
+ for(const ch of P.chars){
+  const clips=P.clips.filter(x=>x.char===ch);if(!clips.length)continue;
+  const sr=ac().sampleRate;
+  const end=Math.max(...clips.map(x=>Math.max(...x.at)+x.dur+PAD),Number.isFinite($('#fvid').duration)?$('#fvid').duration:0);
+  const b=ac().createBuffer(1,Math.ceil((end+PAD)*sr),sr),d=b.getChannelData(0);
+  for(const x of clips)for(const t of x.at){
+   const r=REC[x.id],src=r?r.buf:(fill?x.ref:null);if(!src)continue;
+   const st=Math.max(0,Math.floor((t-PAD)*sr)),s=src.getChannelData(0);
+   for(let i=0;i<s.length&&st+i<d.length;i++)d[st+i]+=s[i];
+  }
+  z.file((ch.replace(/[^\w .-]/g,'_')||'voice')+'.wav',wav(b));
+ }
+ const mus=P.mode==='pack'?P.music:(P.inst||P.aud);
+ if(mus)z.file('backing.wav',wav(mus));
+ if(!Object.keys(z.files).length)return toast('No tracks to export.');
+ await saveBlob(await z.generateAsync({type:'blob',compression:'STORE'}),(P.title.replace(/[^\w -]/g,'')||'dub')+'_voice_tracks.zip');
+ toast('Downloaded voice tracks.');
 };
 
 /* ---------- instrumental and vocals (optional) ---------- */
@@ -975,6 +1031,26 @@ async function addStem(kind,f){
 }
 $('#ws-inst').onchange=e=>{const f=e.target.files[0];e.target.value='';addStem('inst',f)};
 $('#ws-voc').onchange=e=>{const f=e.target.files[0];e.target.value='';addStem('voc',f)};
+function splitStems(){
+ if(!P)return toast('Load a video first.');
+ const src=P.aud||P.voc;
+ if(!src)return toast('No audio found in this video.');
+ if(src.numberOfChannels<2)return toast('This audio is mono. Vocal splitting needs a stereo track.');
+ const sr=src.sampleRate,n=src.length,L=src.getChannelData(0),R=src.getChannelData(1),k=.92;
+ const voc=ac().createBuffer(1,n,sr),vd=voc.getChannelData(0);
+ const inst=ac().createBuffer(2,n,sr),il=inst.getChannelData(0),ir=inst.getChannelData(1);
+ for(let i=0;i<n;i++){
+  const mid=(L[i]+R[i])*.5;
+  vd[i]=mid;
+  il[i]=L[i]-mid*k;ir[i]=R[i]-mid*k;
+ }
+ P.voc=voc;P.vocName='Isolated vocals';
+ P.inst=inst;P.instName='Backing (vocals reduced)';
+ P.clips.forEach(c=>c.ref=slice(voc,c.at[0],c.dur));
+ stemUI();drawWS();
+ toast('Split done. Vocals are used while cutting; backing plays during recording and export.');
+}
+$('#ws-split').onclick=splitStems;
 
 /* ---------- packs (saved in this browser) ---------- */
 const IDB={
