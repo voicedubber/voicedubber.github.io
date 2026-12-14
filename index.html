@@ -158,6 +158,7 @@ label.f{display:block;color:var(--m);font-size:13px;margin:12px 0 5px}
  <button data-v="ws">Workshop</button>
  <button data-v="pk">Packs</button>
  <button data-v="cv">Converter</button>
+ <button data-v="st">Settings</button>
  <button id="me"></button>
 </nav>
 <main>
@@ -253,6 +254,27 @@ label.f{display:block;color:var(--m);font-size:13px;margin:12px 0 5px}
  </div>
 </section>
 
+<section id="st" hidden>
+ <h1>Settings</h1>
+ <p class="lead">Choose the microphone you record with and the headphones you hear playback through. Your choices are saved on this device.</p>
+ <div class="card" style="max-width:720px">
+  <h2>Audio devices</h2>
+  <label class="f">Microphone</label>
+  <select id="set-mic"><option value="">Default microphone</option></select>
+  <label class="f">Headphones / speakers</label>
+  <select id="set-out"><option value="">Default speakers</option></select>
+  <p class="mono" id="set-support" style="margin:12px 0 0"></p>
+  <div class="row" style="margin-top:16px">
+   <button class="btn" id="set-perm">Allow microphone</button>
+   <button class="btn" id="set-testmic">Test microphone</button>
+   <button class="btn" id="set-testout">Test sound</button>
+   <button class="btn" id="set-refresh">Refresh devices</button>
+  </div>
+  <div class="wv" style="margin-top:14px"><canvas id="set-meter"></canvas><span class="lb" id="set-micstat">Microphone level</span></div>
+  <p class="mono" id="set-note" style="margin-top:12px"></p>
+ </div>
+</section>
+
 <section id="wt" hidden>
  <h1>Final cut</h1>
  <p class="lead" id="wt-lead">Everyone’s takes over the video, with the music turned down.</p>
@@ -288,6 +310,9 @@ const decode=async ab=>{try{return await ac().decodeAudioData(ab)}catch(e){retur
 /* ---------- state ---------- */
 const ME={name:'',chars:new Set(),ready:false};
 try{ME.name=localStorage.getItem('vd-name')||''}catch(e){}
+const SET={mic:'',out:''};
+try{SET.mic=localStorage.getItem('vd-mic')||'';SET.out=localStorage.getItem('vd-out')||''}catch(e){}
+const saveSet=()=>{try{localStorage.setItem('vd-mic',SET.mic);localStorage.setItem('vd-out',SET.out)}catch(e){}};
 let P=null;            // {title,mode:'pack'|'video',video,music,aud,chars,clips}
 const REC={};          // clipId -> {buf,by,v}
 let SESSION=false,QI=0,RUN=null,ROOM=null,DB=null,MIC=null,SEL=null;
@@ -502,7 +527,7 @@ function show(v,nav){
  stopRun();stopFinal();
  for(const s of $$('main>section'))s.hidden=s.id!==v;
  for(const b of $$('#nav [data-v]'))b.classList.toggle('on',b.dataset.v===(nav||v));
- if(v==='sp')renderSP();if(v==='mp')renderMP();if(v==='ws')renderWS();if(v==='wt')renderWatch();if(v==='pk')renderPacks();
+ if(v==='sp')renderSP();if(v==='mp')renderMP();if(v==='ws')renderWS();if(v==='wt')renderWatch();if(v==='pk')renderPacks();if(v==='st')refreshDevices();
 }
 $$('#nav [data-v]').forEach(b=>b.onclick=()=>{SESSION=false;show(b.dataset.v)});
 function renderMe(){$('#me').replaceChildren(el('span',{},'Signed in as'),el('b',{},ME.name||'…'))}
@@ -579,10 +604,93 @@ $('#b-prec').onclick=()=>runClip(queue()[QI],'rec');
 $('#b-rec').onclick=()=>RUN&&RUN.mode==='record'?stopRun():runClip(queue()[QI],'record');
 
 async function getMic(){
- if(MIC&&MIC.active)return MIC;
- try{MIC=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true}});return MIC}
- catch(e){toast('Microphone is blocked. Allow mic access for this page and try again.');return null}
+ if(MIC&&MIC.active&&MIC._dev===SET.mic)return MIC;
+ if(MIC){try{MIC.getTracks().forEach(t=>t.stop())}catch(e){}MIC=null}
+ const want=()=>SET.mic?{deviceId:{exact:SET.mic},echoCancellation:true,noiseSuppression:true}:{echoCancellation:true,noiseSuppression:true};
+ try{MIC=await navigator.mediaDevices.getUserMedia({audio:want()});MIC._dev=SET.mic;return MIC}
+ catch(e){
+  if(SET.mic&&/overconstrained|notfound|not found|devicenotfound/i.test(String(e.name||e.message||e))){
+   SET.mic='';saveSet();refreshDevices();toast('That microphone is no longer available. Using the default one.');
+   try{MIC=await navigator.mediaDevices.getUserMedia({audio:want()});MIC._dev='';return MIC}catch(e2){}
+  }
+  toast('Microphone is blocked. Allow mic access in Settings and try again.');return null;
+ }
 }
+
+/* ---------- audio device settings ---------- */
+const canEnumerate=()=>!!(navigator.mediaDevices&&navigator.mediaDevices.enumerateDevices);
+const canSink=()=>{try{return typeof document.createElement('video').setSinkId==='function'}catch(e){return false}};
+const canCtxSink=()=>{try{const C=window.AudioContext||window.webkitAudioContext;return !!(C&&typeof C.prototype.setSinkId==='function')}catch(e){return false}};
+function stopMic(){if(MIC){try{MIC.getTracks().forEach(t=>t.stop())}catch(e){}MIC=null}}
+function populateDevices(sel,devices,defaultLabel,saved,labeled){
+ sel.replaceChildren(el('option',{value:''},defaultLabel));
+ devices.forEach((d,i)=>sel.append(el('option',{value:d.deviceId},d.label||`Device ${i+1}`)));
+ if(saved&&!devices.some(d=>d.deviceId===saved)){
+  if(labeled)return'';
+  sel.append(el('option',{value:saved},'Saved device (allow mic access to see it)'));
+ }
+ sel.value=saved||'';return sel.value;
+}
+function applySink(){
+ const id=SET.out;
+ for(const v of $$('video')){if(typeof v.setSinkId!=='function')continue;try{v.setSinkId(id||'')}catch(e){}}
+ try{if(id&&canCtxSink())ac().setSinkId(id)}catch(e){}
+}
+async function refreshDevices(){
+ const micSel=$('#set-mic'),outSel=$('#set-out'),note=$('#set-note'),sup=$('#set-support');
+ sup.textContent=(canSink()?'Video sound can be routed to your chosen headphones.':'This browser can’t route video sound to a chosen output — video uses the system default.')+(canCtxSink()?'':' Recorded takes also use the system default.');
+ if(!canEnumerate()){note.textContent='Device selection needs a supported browser on https:// or localhost. You can still record with the default microphone.';return}
+ let ds;try{ds=await navigator.mediaDevices.enumerateDevices()}catch(e){note.textContent='Couldn’t read the device list. Allow microphone access and try again.';return}
+ const mics=ds.filter(d=>d.kind==='audioinput'),outs=ds.filter(d=>d.kind==='audiooutput');
+ const mv=populateDevices(micSel,mics,'Default microphone',SET.mic,mics.some(d=>d.label));
+ const ov=populateDevices(outSel,outs,'Default speakers',SET.out,outs.some(d=>d.label));
+ if(mv!==SET.mic){SET.mic=mv;saveSet();stopMic()}
+ if(ov!==SET.out){SET.out=ov;saveSet()}
+ note.textContent=mics.some(d=>!d.label)?'Click “Allow microphone” to see device names. Selecting a microphone takes effect on your next recording.':'Device list is ready. Selecting a microphone takes effect on your next recording.';
+ applySink();
+}
+async function testMic(){
+ if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)return toast('Microphone testing isn’t available in this browser.');
+ let s;
+ try{s=await navigator.mediaDevices.getUserMedia({audio:SET.mic?{deviceId:{exact:SET.mic}}:true})}catch(e){return toast('Couldn’t open the microphone. Allow access and try again.')}
+ toast('Speak now — watching the level for 2 seconds.');
+ try{
+  const a=ac(),src=a.createMediaStreamSource(s),an=a.createAnalyser();an.fftSize=512;src.connect(an);
+  const data=new Uint8Array(an.frequencyBinCount),cv=$('#set-meter'),g=cv.getContext('2d');
+  const until=performance.now()+2000;
+  await new Promise(res=>{
+   const tick=()=>{
+    an.getByteFrequencyData(data);let m=0;for(const v of data)if(v>m)m=v;
+    const dpr=devicePixelRatio||1,w=cv.clientWidth,h=cv.clientHeight;
+    if(cv.width!==w*dpr||cv.height!==h*dpr){cv.width=w*dpr;cv.height=h*dpr}
+    g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,cv.width,cv.height);
+    g.fillStyle=m>12?'#fff':'#555';g.fillRect(0,cv.height/2-2,cv.width*Math.min(1,m/180),4);
+    $('#set-micstat').textContent=m>12?`Level ${Math.round(m/255*100)}%`:'Silent — speak louder?';
+    if(performance.now()<until)requestAnimationFrame(tick);else res();
+   };tick();
+  });
+  src.disconnect();
+ }catch(e){toast('Mic test couldn’t run.')}
+ s.getTracks().forEach(t=>t.stop());$('#set-micstat').textContent='Microphone level';
+}
+async function testOut(){
+ try{
+  const a=ac();if(SET.out&&canCtxSink())await a.setSinkId(SET.out);await a.resume();
+  const o=a.createOscillator(),g=a.createGain(),t=a.currentTime;
+  o.frequency.value=660;o.connect(g);g.connect(a.destination);
+  g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.14,t+.05);g.gain.exponentialRampToValueAtTime(.0001,t+.55);
+  o.start(t);o.stop(t+.6);toast('You should hear a short beep in the chosen headphones.');
+ }catch(e){toast('Couldn’t play through that output. Try the default speakers.')}
+}
+$('#set-mic').onchange=e=>{SET.mic=e.target.value;saveSet();stopMic();toast(SET.mic?'Microphone saved. It will be used on your next recording.':'Using the default microphone.')};
+$('#set-out').onchange=e=>{SET.out=e.target.value;saveSet();applySink();toast(SET.out?'Headphones saved.':'Using the default speakers.')};
+$('#set-perm').onclick=async()=>{
+ if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)return toast('Microphone access isn’t available here. Open the page over https:// or localhost.');
+ try{const s=await navigator.mediaDevices.getUserMedia({audio:SET.mic?{deviceId:{exact:SET.mic}}:true});s.getTracks().forEach(t=>t.stop());await refreshDevices();toast('Microphone allowed. Device names are now visible.')}
+ catch(e){toast('Microphone was blocked. Allow it in your browser’s site settings, then refresh devices.')}
+};
+$('#set-testmic').onclick=testMic;$('#set-testout').onclick=testOut;$('#set-refresh').onclick=()=>refreshDevices();
+if(navigator.mediaDevices&&'ondevicechange' in navigator.mediaDevices)navigator.mediaDevices.ondevicechange=()=>{if(!$('#st').hidden)refreshDevices()};
 function stopRun(){
  if(!RUN)return;const r=RUN;RUN=null;cancelAnimationFrame(r.raf);
  r.src.forEach(s=>{try{s.stop()}catch(e){}});
@@ -1039,7 +1147,7 @@ $('#cv-zip').onchange=async e=>{
 };
 
 /* ---------- boot ---------- */
-renderMe();show('sp');
+renderMe();show('sp');refreshDevices();applySink();
 if(!ME.name){$('#login').hidden=false;$('#nm').focus()}else $('#login').hidden=true;
 })();
 </script>
