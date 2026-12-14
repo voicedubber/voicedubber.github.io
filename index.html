@@ -623,8 +623,10 @@ async function enter(code){
  applyMeta(m);
  ROOM={code,meta:m,host:d.host,link:d.packUrl||'',players:[],unsub:[]};
  $('#mp-need').hidden=true;
- ME.chars=new Set();ME.ready=false;await pushMe();
- ROOM.unsub.push(DB.collection(`rooms/${code}/players`).onSnapshot(q=>{ROOM.players=q.docs.map(x=>x.data());renderMP();if(SESSION&&P)renderTally()}));
+ ME.chars=new Set();ME.ready=false;
+ renderMP();
+ pushMe().catch(e=>{console.error('Voicer Dub player registration failed:',e);toast('Room opened, but player registration failed: '+(e.code||e.message||String(e)));});
+ ROOM.unsub.push(DB.collection(`rooms/${code}/players`).onSnapshot(q=>{ROOM.players=q.docs.map(x=>x.data());renderMP();if(SESSION&&P)renderTally()},e=>{console.error('Voicer Dub player listener failed:',e);toast('Room player list error: '+(e.code||e.message||String(e)));}));
  ROOM.unsub.push(DB.collection(`rooms/${code}/takes`).onSnapshot(async q=>{
   for(const x of q.docs){const t=x.data(),cur=REC[x.id];if(cur&&cur.v===t.v)continue;
    try{const ab=await (await fetch(`data:${t.mime};base64,${t.b64}`)).arrayBuffer(),buf=await decode(ab);if(buf)REC[x.id]={buf,by:t.by,v:t.v,...score(P&&P.clips.find(c=>c.id===x.id),buf)}}catch(e){}}
@@ -642,10 +644,11 @@ $('#mp-create').onclick=async()=>{
  if(!ME.name)return toast('Choose a username first (top-right).');
  if(!DB)return toast('Rooms could not connect to the database. Refresh the page and try again.');
  if(!$('#mp-pack').value)return toast('Add a pack in the Packs tab first.');
- try{await loadPackFromStore($('#mp-pack').value)}catch(e){return toast('Couldn\u2019t open that pack.')}
+ toast('Loading pack…');
+ try{await loadPackFromStore($('#mp-pack').value)}catch(e){console.error('Voicer Dub pack load failed:',e);return toast('Couldn\u2019t open that pack: '+(e.message||String(e)));}
  const A='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';let code='';for(let i=0;i<5;i++)code+=A[Math.floor(Math.random()*A.length)];
  const lk=$('#mp-link').value.trim(),auto='';if(lk&&!/^https:\/\//i.test(lk))return toast('The download link must start with https://');
- try{await DB.doc('rooms/'+code).set({host:ME.name,created:Date.now(),project:meta(),packUrl:lk||auto});await enter(code)}catch(e){console.error('Voicer Dub room creation failed:',e);toast('Room error: '+(e.code||e.message||String(e)));}
+ try{toast('Creating room…');await DB.doc('rooms/'+code).set({host:ME.name,created:Date.now(),project:meta(),packUrl:lk||auto});toast('Room created. Opening room…');await enter(code)}catch(e){console.error('Voicer Dub room creation failed:',e);toast('Room error: '+(e.code||e.message||String(e)));}
 };
 $('#mp-join').onclick=()=>{const c=$('#mp-code').value.trim().toUpperCase();if(c.length<5)return toast('Codes have 5 characters.');enter(c).catch(e=>{console.error('Voicer Dub room join failed:',e);toast('Room error: '+(e.code||e.message||String(e)));})};
 $('#mp-leave').onclick=()=>{ROOM.unsub.forEach(u=>{try{u()}catch(e){}});ROOM=null;SESSION=false;renderMP()};
